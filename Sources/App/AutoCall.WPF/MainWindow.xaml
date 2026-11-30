@@ -10,7 +10,7 @@
     xmlns:enums="clr-namespace:AutoCall.Logic.Contracts.Enums;assembly=AutoDispatch.Logic.Contracts"
     xmlns:dispatch="clr-namespace:AutoCall.WPF.Converters.Dispatch"
     x:Class="AutoCall.WPF.MainWindow"
-    Title="Auto Call" Height="500" Width="1100" WindowState="Maximized" 
+    Title="AutoDispatch" Height="500" Width="1100" WindowState="Maximized" 
     Icon="/AutoDispatch;component/Resources/icon.ico" 
     Closing="OnWindowClosing"
     KeyDown="Window_OnKeyDown">

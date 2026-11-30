@@ -896,7 +896,7 @@ Do you want to link the loads?",
                                         await _control.Dispatcher.InvokeAsync((Action)(async () => {
                                             var emails = wrapper.DatCompany.Contacts.Contacts.OfType<ContactEmailViewModel>().Select(em => em.Email).ToList();
 
-                                            var dialog = new EmailListDialog($"Please confirm to send email(s) to {String.Join(", ", emails.Select(em => $"'{em}'"))} with load {clone.IndexString} {clone.Direction}", "AutoCall - Send Confirmation", emails.ToList());
+                                            var dialog = new EmailListDialog($"Please confirm to send email(s) to {String.Join(", ", emails.Select(em => $"'{em}'"))} with load {clone.IndexString} {clone.Direction}", "AutoDispatch - Send Confirmation", emails.ToList());
                                             if (dialog.ShowDialog() == true) {
                                                 _dispatchService.ConfirmationSend(clone.EntityId, dialog.Model.EmailList, _control.SaveCompleted);
                                                 _control.BusyStart("sending email...");
@@ -2031,7 +2031,7 @@ Do you want to link the loads?",
             }
             var emails = wrapper.DatCompany.Contacts.Contacts.OfType<ContactEmailViewModel>().Select(em => em.Email).ToList();
 
-            var dialog = new EmailListDialog($"Please confirm to send email(s) to {String.Join(", ", emails.Select(em => $"'{em}'"))} with load {clone.IndexString} {clone.Direction}", "AutoCall - Send Confirmation", emails.ToList());
+            var dialog = new EmailListDialog($"Please confirm to send email(s) to {String.Join(", ", emails.Select(em => $"'{em}'"))} with load {clone.IndexString} {clone.Direction}", "AutoDispatch - Send Confirmation", emails.ToList());
             if (dialog.ShowDialog() == true) {
                 _dispatchService.ConfirmationSend(clone.EntityId, dialog.Model.EmailList, _control.SaveCompleted);
                 wrapper.Load.Saving = true;

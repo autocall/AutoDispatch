@@ -445,7 +445,7 @@ Are the insurance agency data entered correctly?", "Workers Compensation", Messa
             var emails = Model.Contacts.Contacts.OfType<ContactEmailViewModel>().Select(em => em.Email).ToList();
             var datCompany = (DatCompanyViewModel)Model.Clone();
             if (datCompany.SetupPacketAccept == false && Model.SetupPacketCompleted == false) {
-                var dialog = new EmailListDialog($"Please select email(s) to send invitation", "AutoCall - Send invitation of registration", emails.ToList());
+                var dialog = new EmailListDialog($"Please select email(s) to send invitation", "AutoDispatch - Send invitation of registration", emails.ToList());
                 if (dialog.ShowDialog() == true) {
                     if (spSearchDot.IsEnabled && spSearchMc.IsEnabled) {
                         SaveDatCompany(w => SaveCompleted(w, false));
@@ -474,7 +474,7 @@ Are the insurance agency data entered correctly?", "Workers Compensation", Messa
             }
             var emails = Model.Contacts.Contacts.OfType<ContactEmailViewModel>().Select(em => em.Email).ToList();
             var datCompany = (DatCompanyViewModel)Model.Clone();
-            var dialog = new EmailListDialog($"Please select email(s) to send invitation", "AutoCall - Send invitation of registration", emails.ToList());
+            var dialog = new EmailListDialog($"Please select email(s) to send invitation", "AutoDispatch - Send invitation of registration", emails.ToList());
             if (dialog.ShowDialog() == true) {
                 if (spSearchDot.IsEnabled && spSearchMc.IsEnabled) {
                     SaveDatCompany(w => SaveCompleted(w, false));

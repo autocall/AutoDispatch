@@ -777,3 +777,10 @@ LegalName брокера; решение — [[plan]] «Галочки и [compa
 колонка Active в Users; `TrackedLoads` (14) — грузы с позицией от webhook CarrierView, колонка Tracking в Dispatch. По статусам грузов
 не делали: в боевой БД статусы забиты старыми грузами. Тесты `04.Test08`, `04.Test09` (поймал порядок статических полей в
 `DispatchRequestHandlers` — `ReadNames` объявлен до `All`). [[plan]] «Логи и метрики перед запуском», [[web]].
+
+## [2026-11-27] ops | даты документов на хосте
+
+`stat` на хосте: у документов в `/home/safer/temp/Files` Modify = 2026-11-19 — FileZilla залила без «Preserve timestamps», App
+показывал бы дату заливки ([[audit]] C4). Перезаливка не нужна: `Scripts/export-files-mtime.ps1` (V1, список время · размер · путь) +
+`Scripts/apply-files-mtime.sh` (хост, только время; другой размер — пропуск). `copy-dispatch-files.sh` (rsync -a) даты сохраняет.
+[[data-migration]] «Файлы», шаг 1.
