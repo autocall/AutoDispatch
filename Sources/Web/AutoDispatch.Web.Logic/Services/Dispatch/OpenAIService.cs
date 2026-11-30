@@ -10,6 +10,7 @@ using AutoCall.Common.Enums;
 using AutoDispatch.Dtos.Dtos;
 using AutoDispatch.Dtos.Enums;
 using AutoDispatch.Web.Common;
+using AutoDispatch.Web.Common.Exceptions;
 using AutoDispatch.Web.Common.Extensions;
 using AutoDispatch.Web.Data.Entities.Dispatch;
 using AutoDispatch.Web.Logic.Helpers.Dispatch;
@@ -63,11 +64,11 @@ public class OpenAIService : DispatchBaseService {
         var log = new List<string>();
         try {
             if (urlFiles.Count == 0) {
-                throw new Exception($"Current pages: {urlFiles.Count}");
+                throw new InfoException($"Current pages: {urlFiles.Count}");
             }
             var maxFiles = 5;
             if (urlFiles.Count > 5) {
-                throw new Exception($"Max pages: {maxFiles}. Current pages: {urlFiles.Count}");
+                throw new InfoException($"Max pages: {maxFiles}. Current pages: {urlFiles.Count}");
             }
             log.Add($"-- Document --");
             foreach (var url in urlFiles) {
@@ -112,7 +113,7 @@ public class OpenAIService : DispatchBaseService {
         var content = response.Data.choices.First().message.content;
         if (CheckContent(content, out var tmp) == false) {
             log.Add(tmp);
-            throw new Exception("document was not recognized [1]");
+            throw new InfoException("document was not recognized [1]");
         }
         log.Add(tmp);
         log.Add($"-- Response Data --");
@@ -120,7 +121,7 @@ public class OpenAIService : DispatchBaseService {
         MappedLoad mappedLoad = ParseMappedLoad(content);
         if (CheckContent(mappedLoad, out tmp) == false) {
             log.Add(tmp);
-            throw new Exception("document was not recognized [2]");
+            throw new InfoException("document was not recognized [2]");
         }
         log.Add($"-- Response Mapped Load --");
         log.Add(ConvertToString(mappedLoad));

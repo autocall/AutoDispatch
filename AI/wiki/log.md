@@ -784,3 +784,17 @@ LegalName брокера; решение — [[plan]] «Галочки и [compa
 показывал бы дату заливки ([[audit]] C4). Перезаливка не нужна: `Scripts/export-files-mtime.ps1` (V1, список время · размер · путь) +
 `Scripts/apply-files-mtime.sh` (хост, только время; другой размер — пропуск). `copy-dispatch-files.sh` (rsync -a) даты сохраняет.
 [[data-migration]] «Файлы», шаг 1.
+
+## [2026-11-30] lint | [[plan]] — устаревшие «Осталось» в этапах 1, 2, 7; [[audit]] D4, D11 — предложения в ячейках
+
+Этапы 1 и 2: публикация, миграции `Init`/`Dispatch` и пробный перенос на хосте уже сделаны (2026-11-13, 2026-11-18) — строки «Осталось» заменены фактами.
+Этап 7: проверка App шла на локальной копии ([[app-testing]]), на хосте не выполнена; через MCP `db-readonly` — в `autodispatch.__EFMigrationsHistory`
+только `Init` и `Dispatch`, `Add_SipLogin`, `Add_GeocodeAddress`, `Alter_SetupPackage` ждут публикации. В [[audit]] D4 и D11 вместо ссылки на лог —
+предложения исправления (D4: base64 в запрос OpenAI без `/Temp`; D11: 400/403/500 с номером, пользовательские `throw new Exception` → `InfoException`), строки кода D4 обновлены.
+
+## [2026-11-30] fix | [[audit]] D11 — ExceptionHandler не отдаёт текст исключений
+
+`InfoException` → 400 с текстом, `AccessDeniedException` → 403, остальное → 500 «Server error {номер}», полный текст с номером — в лог.
+Сообщения разбора PDF в `OpenAIService` (страницы, «document was not recognized») переведены в `InfoException` — App показывает их как раньше.
+`Request`/`Response` App не затронуты. Тест `20_ExceptionHandler` (4) проходит (Release: Debug-сборку держал запущенный сервер). [[protocol]] обновлён.
+В V3 пока не перенесено.

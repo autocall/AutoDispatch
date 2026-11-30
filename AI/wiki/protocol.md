@@ -80,7 +80,7 @@ if (result is Task) { await task; result = task.GetType().GetProperty("Result").
 
 ## Остальные эндпоинты App (маршруты V3, решено 2026-11-17)
 
-JWT Bearer, ответ — данные как есть через `JsonSuccess` (camelCase), ошибка — `ExceptionHandler` 400 `{error}`. App V1 ходил на старые MVC-адреса
+JWT Bearer, ответ — данные как есть через `JsonSuccess` (camelCase), ошибка — `ExceptionHandler`: `InfoException` 400 `{error}` с текстом, `AccessDeniedException` 403, остальное 500 `{error: "Server error {номер}"}`, текст — в лог ([[audit]] D11). App V1 ходил на старые MVC-адреса
 (`Dispatch/SearchLoads`, `ActualCompany/ActualCompaniesByUserId`, `Home/SearchCensusCompanies`, `CarrierRegistration/FactoringCompanies`, `api/DatCompany/Search`)
 с конвертами `{Success, Loads|Companies|ActualCompanies|CensusCompanies|Data|Fields, Message}` — `DataServices` клиента переписываются на `BaseApi` на этапе 7.
 
