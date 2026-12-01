@@ -192,11 +192,13 @@ namespace AutoCall.WPF {
                 availableBoardSettings[BoardType.DispatchCarrier] = boardSettings[BoardType.DispatchCarrier];
                 availableBoardSettings[BoardType.DispatchCarrierHistory] = boardSettings[BoardType.DispatchCarrierHistory];
                 carrierBorder.Visibility = Visibility.Visible;
+                separatorBoards.Visibility = Visibility.Visible;
                 bCarrierHistory.Visibility = Visibility.Visible;
             }
             if (((RoleName)session.Roles).CheckPermission(RolesOperator.BrokerBoards)) {
                 availableBoardSettings[BoardType.DispatchBroker] = boardSettings[BoardType.DispatchBroker];
                 brokerBorder.Visibility = Visibility.Visible;
+                separatorBoards.Visibility = Visibility.Visible;
             }
             if (((RoleName)session.Roles).CheckPermission(RolesOperator.AccountingBoards)) {
                 availableBoardSettings[BoardType.DispatchBrokerAccount] = boardSettings[BoardType.DispatchBrokerAccount];

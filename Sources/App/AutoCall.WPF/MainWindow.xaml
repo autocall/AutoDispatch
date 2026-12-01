@@ -56,7 +56,6 @@
                                 <TextBlock HorizontalAlignment="Center" Margin="3">Hang Up ALL</TextBlock>
                             </StackPanel>
                         </Button>
-                        <telerik:RadToolBarSeparator/>
                         <!-- V1: AutoCall (автодозвон DAT), Quick Rate Search, Post/Search (борды DatPower) — модуль AutoCall, не перенесены -->
                         <telerik:RadToolBarSeparator Name="separator0"/>
                         <!--Map-->
@@ -67,6 +66,7 @@
                                 <TextBlock HorizontalAlignment="Center" Margin="3">Map</TextBlock>
                             </StackPanel>
                         </Button>
+                        <telerik:RadToolBarSeparator Name="separatorBoards" Visibility="Collapsed"/>
                         <!-- Carrier -->
                         <Border Name="carrierBorder" BorderThickness="1" BorderBrush="#FFC0C0C0" Padding="0" Margin="2,0" Visibility="Collapsed">
                             <Grid>
