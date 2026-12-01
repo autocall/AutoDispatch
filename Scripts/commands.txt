@@ -51,13 +51,14 @@ sqlcmd -S "(local)\SQLEXPRESS" -E -C -Q "select name, collation_name from sys.da
 
 -------- публикация --------
 
-.\Scripts\publish-autodispatch-web.ps1 -Tag 2026.11.11-1       # npm → dotnet publish → docker build на ububuilder → docker run
+.\Scripts\publish-autodispatch-web.ps1 -Tag 2026.11.11-1       # npm → dotnet publish → docker build на autodispatch-aws → docker run
 .\Scripts\publish-autodispatch-web.ps1 -SkipNpm                 # без пересборки фронта
+.\Scripts\publish-autodispatch-app.ps1                          # ClickOnce App → /home/autodispatch/download
 
-## прод: проверка, логи, откат ##
+## прод (3.147.173.23, AWS EC2; до 2026-12-01 — 67.220.74.190, context ububuilder): проверка, логи, откат ##
 curl -s https://dispatch.myautocall.net/Test
-docker --context ububuilder logs --tail 50 autodispatch.web
-docker --context ububuilder images autodispatch.web               # теги для отката
-ssh root@67.220.74.190                                           # каталоги /home/autodispatch/{logs,keys,config,download,files}, nginx, certbot
+docker --context autodispatch-aws logs --tail 50 autodispatch.web
+docker --context autodispatch-aws images autodispatch.web         # теги для отката
+ssh ubuntu@3.147.173.23                                          # sudo; каталоги /home/autodispatch/{logs,keys,config,download,files}, nginx, certbot
 
 ## прод БД (db.myautocall.net): read-only через MCP db-readonly из AutoCall V3; схема — миграции при старте контейнера ##

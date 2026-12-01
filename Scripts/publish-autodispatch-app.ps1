@@ -1,4 +1,4 @@
-# publish-autodispatch-app.ps1 — ClickOnce-публикация AutoDispatch App (AutoCall.WPF, AssemblyName AutoDispatch) на 67.220.74.190.
+# publish-autodispatch-app.ps1 — ClickOnce-публикация AutoDispatch App (AutoCall.WPF, AssemblyName AutoDispatch) на 3.147.173.23.
 # Копия AutoCall V3 Scripts/publish-autocall-app.ps1: ревизия в ClickOnceProfile.pubxml +1 → msbuild /t:Publish → tar | ssh
 # в /home/autodispatch/download (= https://dispatch.myautocall.net/Download/, volume /download контейнера autodispatch.web).
 # dotnet publish ClickOnce не умеет и AutoPhoneV2 (COMReference) собирает только MSBuild из Visual Studio.
@@ -22,7 +22,8 @@ $msbuild    = & "C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswher
 if (-not $msbuild) { throw "MSBuild.exe not found (Visual Studio required)" }
 
 # --- server ---
-$sshHost  = "root@67.220.74.190"            # тот же хост, что docker context ububuilder
+# тот же хост, что docker context autodispatch-aws; ключ — в ~/.ssh/config (Deploy/server-setup.txt). Вход под ubuntu, каталог root — tar через sudo
+$sshHost  = "ubuntu@3.147.173.23"
 $hostDir  = "/home/autodispatch/download"   # volume контейнера /download → /Download (Deploy/server-setup.txt)
 
 # --- revision: как VS — ApplicationRevision +1, MinimumRequiredVersion = новая версия (UpdateRequired) ---
@@ -70,7 +71,7 @@ Write-Host "== upload to ${sshHost}:$hostDir =="
 # tar | ssh через cmd: scp на Windows ломает путь с пробелом ("Application Files"), а PowerShell 5.1 портит бинарный pipe
 $rootFiles = "AutoDispatch.application", "setup.exe", "Publish.html" | Where-Object { Test-Path (Join-Path $publishDir $_) }
 $items = (@("""Application Files/$versionName""") + $rootFiles) -join " "
-cmd /c "tar -C ""$publishDir"" -cf - $items | ssh $sshHost ""tar -C $hostDir -xf -"""
+cmd /c "tar -C ""$publishDir"" -cf - $items | ssh $sshHost ""sudo tar -C $hostDir --no-same-owner -xf -"""
 if ($LASTEXITCODE -ne 0) { throw "upload failed" }
 
 Write-Host ""

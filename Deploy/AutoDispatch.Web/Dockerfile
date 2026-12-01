@@ -1,5 +1,6 @@
 # AutoDispatch.Web — runtime-only образ (копия AutoCall V3 Deploy/AutoCall.Web/Dockerfile). Сборка на машине разработчика:
-# Scripts/publish-autodispatch-web.ps1 кладёт результат dotnet publish в ./publish и собирает образ через docker context ububuilder.
+# Scripts/publish-autodispatch-web.ps1 кладёт результат dotnet publish в ./publish и собирает образ через docker context autodispatch-aws
+# (3.147.173.23; до 2026-12-01 — ububuilder, 67.220.74.190).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 

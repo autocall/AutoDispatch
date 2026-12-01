@@ -1,10 +1,12 @@
-# publish-autodispatch-web.ps1 — публикация AutoDispatch.Web на 67.220.74.190 (копия AutoCall V3 publish-autocall-web.ps1).
+# publish-autodispatch-web.ps1 — публикация AutoDispatch.Web на 3.147.173.23 (копия AutoCall V3 publish-autocall-web.ps1).
 # Шаги: фронт (npm) → dotnet publish → Docker runtime-образ через удалённый context → перезапуск контейнера.
-# Запуск из любого места: .\Scripts\publish-autodispatch-web.ps1 [-Tag 2026.11.11-1] [-SkipNpm]
+# Запуск из любого места: .\Scripts\publish-autodispatch-web.ps1 [-Tag 2026.11.11-1] [-SkipNpm] [-DockerContext ububuilder]
 
 param(
     [string]$Tag = "",
-    [switch]$SkipNpm
+    [switch]$SkipNpm,
+    # autodispatch-aws — ubuntu@3.147.173.23 (EC2, с 2026-12-01), ключ в ~/.ssh/config; ububuilder — прежний хост root@67.220.74.190 (AI/wiki/aws-host.md)
+    [string]$DockerContext = "autodispatch-aws"
 )
 
 # "Continue": PowerShell 5.1 при "Stop" роняет скрипт на любом stderr native-команд (npm warn); ошибки ловим по $LASTEXITCODE
@@ -17,8 +19,7 @@ $dockerDir  = Join-Path $repo "Deploy\AutoDispatch.Web"
 $publishDir = Join-Path $dockerDir "publish"
 
 # --- docker ---
-$DockerContext = "ububuilder"           # docker context ls
-$image         = "autodispatch.web"
+$image        = "autodispatch.web"
 $container     = "autodispatch.web"
 $hostPort      = "127.0.0.1:5005"       # nginx → 127.0.0.1:5005 (Deploy/nginx/dispatch.myautocall.net.conf)
 $hostRoot      = "/home/autodispatch"   # logs/, keys/, download/, files/, config/appsettings.Production.json (Deploy/server-setup.txt)

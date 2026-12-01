@@ -1,37 +1,45 @@
-# Деплой AutoDispatch V3 — тот же хост, свой контейнер
+# Деплой AutoDispatch V3 — свой хост EC2, свой контейнер
 
-Повторяет `AutoCallV3/Repo/AI/wiki/deploy.md` и `Deploy/`: Docker runtime-образ, сборка через удалённый docker context
-`ububuilder`, nginx + Let's Encrypt на хосте, секреты только в `appsettings.Production.json` на хосте, публикация руками.
-Отличия от AutoCall V3 — поддомен, порт, каталоги и volume `/files`.
+Повторяет `AutoCallV3/Repo/AI/wiki/deploy.md` и `Deploy/`: Docker runtime-образ, сборка через удалённый docker context,
+nginx + Let's Encrypt на хосте, секреты только в `appsettings.Production.json` на хосте, публикация руками.
+Отличия от AutoCall V3 — поддомен, порт, каталоги, volume `/files` и хост: **с 2026-12-01 Web работает на EC2 `3.147.173.23`**
+(docker context `autodispatch-aws`), а не рядом с AutoCall V3 на `67.220.74.190` (`ububuilder`, там до 2026-12-01; контейнер остановлен, не удалён).
+БД осталась на `db.myautocall.net`, документы — отдельный том sc1. Сервер, диск, шаги переезда — [[aws-host]].
 
 ## Целевая схема
 
 | | AutoCall V3 (есть) | AutoDispatch V3 |
 |---|---|---|
-| Хост | `67.220.74.190`, Ubuntu 24.04, Docker 28, nginx, certbot | тот же |
+| Хост | `67.220.74.190`, Ubuntu 24.04, Docker 28, nginx, certbot | `3.147.173.23` (AWS EC2 `t3a.xlarge`, us-east-2), Ubuntu 26.04, Docker 29, nginx, certbot; вход `ubuntu` + `sudo`, рядом Safer ([[aws-host]]) |
+| Docker context | `ububuilder` (`root@67.220.74.190`) | `autodispatch-aws` (`ubuntu@3.147.173.23`, ключ — в `~/.ssh/config`) |
 | Домен | `v3.myautocall.net` | `dispatch.myautocall.net` (решено 2026-11-11) |
 | Контейнер / порт | `autocall.web` → `127.0.0.1:5004` | `autodispatch.web` → `127.0.0.1:5005` |
 | Каталоги хоста | `/home/autocall/{logs,keys,config,download}` | `/home/autodispatch/{logs,keys,config,download,files}` |
 | БД | `db.myautocall.net`: `autocall_v3`, `autocall_v3_log` | `autodispatch`, `autodispatch_log`, логин `autodispatch` (`DataBase/create autodispatch.sql`; решено 2026-11-11) |
-| Образ | `mcr.microsoft.com/dotnet/aspnet:10.0`, `ASPNETCORE_URLS=http://+:8080`, volume `/logs /keys /download` | + volume `/files` (документы — весь `E:\Files` V1, 255 ГБ; свободно 765 ГБ — 2026-11-19) |
-| Публикация Web | `Scripts/publish-autocall-web.ps1` | `Scripts/publish-autodispatch-web.ps1`: те же шаги, `-v /home/autodispatch/files:/files` |
-| Публикация App | `Scripts/publish-autocall-app.ps1` (ClickOnce, MSBuild VS 18, `tar | ssh` в `/download`) | `Scripts/publish-autodispatch-app.ps1`, `AssemblyName = AutoDispatch`, `/Download` нового контейнера |
-| Файлы | FileZilla: весь `E:\Files` → `/home/safer/temp`, затем `Scripts/copy-dispatch-files.sh` → `/home/autodispatch/files` (каталоги в нижнем регистре); досинк — `robocopy /MAXAGE` + FileZilla + тот же скрипт (решено 2026-11-19, [[data-migration]] «Файлы») |
+| Образ | `mcr.microsoft.com/dotnet/aspnet:10.0`, `ASPNETCORE_URLS=http://+:8080`, volume `/logs /keys /download` | + volume `/files` (документы — весь `E:\Files` V1, ~275 ГБ; на хосте — отдельный том EBS sc1 500 ГБ, смонтирован в `/home/autodispatch/files`, [[aws-host]]) |
+| Публикация Web | `Scripts/publish-autocall-web.ps1` | `Scripts/publish-autodispatch-web.ps1`: те же шаги, `-v /home/autodispatch/files:/files`, `-DockerContext` (по умолчанию `autodispatch-aws`) |
+| Публикация App | `Scripts/publish-autocall-app.ps1` (ClickOnce, MSBuild VS 18, `tar | ssh` в `/download`) | `Scripts/publish-autodispatch-app.ps1`, `AssemblyName = AutoDispatch`, `/Download` нового контейнера; с 2026-12-01 — `ubuntu@3.147.173.23`, распаковка через `sudo tar --no-same-owner` (каталог root) |
+| Файлы | FileZilla: весь `E:\Files` → `/home/safer/temp` старого хоста, затем `Scripts/copy-dispatch-files.sh` → `/home/autodispatch/files` (каталоги в нижнем регистре); досинк — `robocopy /MAXAGE` + FileZilla + тот же скрипт (решено 2026-11-19, [[data-migration]] «Файлы»). На новый хост — `rsync -a` со старого; способ и куда лить досинк — не решено, на 2026-12-01 документов на новом хосте нет ([[aws-host]]) |
 
-## `server-setup.txt` (по образцу V3)
+## `server-setup.txt` (по образцу V3, под хост `3.147.173.23`)
 
-1. `mkdir -p /home/autodispatch/{logs,keys,config,download,files}`, `chmod 600` на `config`.
-2. DNS A-запись `dispatch.myautocall.net` → `67.220.74.190`.
+0. Доступ: `ssh ubuntu@3.147.173.23`; docker context `autodispatch-aws`; на машине разработчика в `~/.ssh/config` — копия ключа в `~/.ssh`
+   (Windows OpenSSH не принимает ключ на `E:`). Диск документов: ext4 на `nvme2n1`, `/etc/fstab` по UUID с `noatime,nofail` → `/home/autodispatch/files`.
+1. `mkdir -p /home/autodispatch/{logs,keys,config,download}`, `chmod 600` на `config`; при переезде `config/` и `keys/` — копия со старого хоста.
+2. DNS A-запись `dispatch.myautocall.net` → `3.147.173.23` (переключено 2026-12-01) — после публикации и проверки по IP (`curl --resolve`).
 3. `Deploy/nginx/dispatch.myautocall.net.conf`: `proxy_pass http://127.0.0.1:5005` с `X-Forwarded-*`, `client_max_body_size 100m` под загрузку
    документов (проверено 2026-11-18: App V1 не пускает файл больше 20 МБ — `FileSizeHelper.Check20MBSize`; в конверте `Request` это ~27 МБ base64;
    на сервере `Request`/`ExtractLoadFromPdf` с `DisableRequestSizeLimit`, так что предел задаёт nginx; в V3 дефолт 1 МБ не подойдёт).
    Лимит по IP (2026-11-26, [[audit]] D10, отличие от V3 — [[plan]] «Лимит входа и сброса пароля (D10)»): POST на вход (`Account/LogIn`,
    `Api/Account/SignIn`) и на сброс пароля (`Account/ForgotPassword`, `Api/Account/ForgotPassword`) — по 20 за 5 минут, отдельный счётчик на
-   каждую пару; дальше 429 `{ error }`, отказы — `limiting requests` в `/var/log/nginx/error.log`. На хост — вручную в файл после certbot
-   (`server-setup.txt`).
-4. `certbot --nginx -d dispatch.myautocall.net`.
-5. `appsettings.Production.json` из `Deploy/AutoDispatch.Web/appsettings.Production.json.example`.
-6. `Scripts/publish-autodispatch-web.ps1`; проверка `curl /Test`, `docker logs`.
+   каждую пару; дальше 429 `{ error }`, отказы — `limiting requests` в `/var/log/nginx/error.log`. На новом хосте файл из репозитория
+   поставлен как есть до certbot — лимит сразу в нужном `server`, `nginx -t` без предупреждений. (На старом хосте применялся вручную 2026-11-30
+   после certbot: `proxy_http_version` и `proxy_set_header` перенесены из `location /` на уровень `server`, иначе location входа шли бы без
+   `X-Forwarded-*`; предупреждение `proxy_headers_hash` убиралось `proxy_headers_hash_max_size 1024; proxy_headers_hash_bucket_size 128;`.)
+4. `certbot --nginx -d dispatch.myautocall.net --redirect` — после смены DNS. Сертификат на новом хосте — до 2027-03-01, `certbot.timer` активен.
+5. `appsettings.Production.json` из `Deploy/AutoDispatch.Web/appsettings.Production.json.example` (при переезде — копия со старого хоста).
+6. `Scripts/publish-autodispatch-web.ps1`; проверка `curl /Test`, `docker --context autodispatch-aws logs`. Два контейнера на одной БД не
+   запускать — фоновые задачи (SMS `LoadSendSms`, `LoadWaiting`, чистка истории) выполнились бы дважды.
 
 ## Первая публикация — 2026-11-13
 
@@ -45,7 +53,8 @@
   и оповещений нет — решено не делать, логи и метрики смотрят явно ([[plan]]).
 - **Метрика CPU**: у V3 скрипт стоит не на сервере БД, а на самом веб-хосте `67.220.74.190` — `/usr/local/bin/metric_cpu_2.sh`,
   cron root раз в минуту (`>> /var/log/cron`). Для AutoDispatch сделано так же: `/usr/local/bin/metric_cpu_3.sh`. То есть
-  «DB CPU» (type 2) фактически измеряет CPU веб-хоста. `error code: 502` в `/var/log/cron` — от старого `metric_cpu.sh`
+  «DB CPU» (type 2) фактически измеряет CPU веб-хоста. С 2026-12-01 скрипт и cron — на новом хосте `3.147.173.23` (на старом строка
+  закомментирована), то есть меряется CPU EC2-хоста, общего с Safer. `error code: 502` в `/var/log/cron` — от старого `metric_cpu.sh`
   (brokersnapshot.com), не наш.
   **Проверено 2026-11-27 по `autocall_v3_log.Metric`:** в V3 DB CPU не работал ни в одном варианте. 27.10–08.11 (SQL-замер
   `100 - SystemIdle` из ring buffer) — ровно 100 каждую минуту; с 09.11 (скрипт на веб-хосте) совпадает с Web CPU в 93–99 % минут
@@ -98,4 +107,5 @@ Drivers (`DriversDialog`) — App берёт его с `{WebUrl}/Download/`. `fw
 ## Бэкап
 
 Файлы в `/home/autodispatch/files` сейчас нигде не бэкапятся (на Windows они под бэкапом сервера) — **решить** в [[plan]].
+На новом хосте это отдельный том EBS — варианты: снимки через Data Lifecycle Manager или `restic` в S3 ([[aws-host]] «Бэкап документов»).
 БД — на `db.myautocall.net` по общей схеме.

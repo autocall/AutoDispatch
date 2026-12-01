@@ -1,8 +1,8 @@
 #!/bin/bash
-# CPU -> AutoDispatch.Web Api/Metrics/Add (type 2 = DbCpu). Installed 2026-11-13 as /usr/local/bin/metric_cpu_3.sh on the web host
-# 67.220.74.190 next to AutoCall V3 metric_cpu_2.sh (not on the DB server, as the V3 template says — AI/wiki/deploy.md).
+# CPU -> AutoDispatch.Web Api/Metrics/Add (type 2 = DbCpu). Installed as /usr/local/bin/metric_cpu_3.sh on the web host
+# 3.147.173.23 (since 2026-12-01; before that 67.220.74.190, 2026-11-13) — not on the DB server, as the V3 template says (AI/wiki/deploy.md).
 # cron (root): * * * * * /usr/local/bin/metric_cpu_3.sh >> /var/log/cron
-# TOKEN = Secrets:Metric:Token of the web server (appsettings.Production.json on 67.220.74.190).
+# TOKEN = Secrets:Metric:Token of the web server (/home/autodispatch/config/appsettings.Production.json on 3.147.173.23).
 
 TOKEN="<Secrets:Metric:Token>"
 URL="https://dispatch.myautocall.net/Api/Metrics/Add"

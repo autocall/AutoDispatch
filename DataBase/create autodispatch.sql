@@ -24,20 +24,3 @@ if database_principal_id('autodispatch') is null begin
     create user autodispatch for login autodispatch;
 end;
 alter role db_owner add member autodispatch;
-
-
-
---USE [master];
-
---DECLARE @kill varchar(8000) = '';  
---SELECT @kill = @kill + 'kill ' + CONVERT(varchar(5), session_id) + ';'  
---FROM sys.dm_exec_sessions
---WHERE database_id  = db_id('autodispatch_log')
-
---EXEC(@kill);
-
---drop database autodispatch_log
-
-
-
--- REMOTE_DB_PASSWORD=F9Q641I_6-bw
