@@ -67,6 +67,11 @@ public partial class AppSettings {
     public static string VodiaFtpPassword { get; private set; }
 
     /// <summary>
+    ///     Ключ подписи пропуска со старого сайта myautocall.net (V1 Web.config SiteMovedHandoffKey, то же значение, и AutoCall V3):
+    ///     вход по кнопке страницы «сайт переехал» без пароля — Account/Handoff. Пусто — такой вход выключен </summary>
+    public static string SiteMovedHandoffKey { get; private set; }
+
+    /// <summary>
     ///     Вызывать первым в Program: значения читаются из секции "Secrets" конфигурации
     ///     (appsettings.{Environment}.json или переменные Secrets__Jwt__PrivateKey).
     ///     Пустой ключ — исключение в Release, предупреждение в Debug. </summary>
@@ -106,6 +111,8 @@ public partial class AppSettings {
         GoogleMapApiKey = Read("GoogleMap:Api");
         VodiaFtpLogin = Read("Vodia:FtpLogin");
         VodiaFtpPassword = Read("Vodia:FtpPassword");
+        // не через Read: без ключа вход со старого сайта просто выключен, это не ошибка конфигурации
+        SiteMovedHandoffKey = get("Secrets:SiteMoved:HandoffKey");
 
         if (missing.Count > 0) {
 #if DEBUG

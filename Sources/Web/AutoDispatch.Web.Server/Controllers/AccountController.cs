@@ -8,6 +8,7 @@ using AutoDispatch.Web.Data.Enums;
 using AutoDispatch.Web.Logic;
 using AutoDispatch.Web.Logic.Services;
 using AutoDispatch.Web.Server.Extensions;
+using AutoDispatch.Web.Server.Identity;
 using AutoDispatch.Web.Server.Models;
 
 namespace AutoDispatch.Web.Server.Controllers;
@@ -64,6 +65,24 @@ public class AccountController : BaseController {
         }
         model.Password = null;
         return Request.IsHtmx() ? PartialView("_LogInFormPart", model) : View(model);
+    }
+
+    /// <summary>
+    ///     Вход по кнопке страницы «сайт переехал» на старом myautocall.net: пропуск вместо пароля (SiteMovedHandoff).
+    ///     Форму шлёт другой сайт, поэтому без antiforgery. Неверный пропуск или нет пользователя — обычная форма входа </summary>
+    [HttpPost, AllowAnonymous, IgnoreAntiforgeryToken]
+    public async Task<ActionResult> Handoff(string token) {
+        using var scope = _l.Scope("auth");
+        var email = SiteMovedHandoff.Validate(token, AppSettings.SiteMovedHandoffKey, DateTimeOffset.UtcNow)?.Trim().ToLower();
+        var user = email != null ? await Host.UserManager.FindByEmailAsync(email) : null;
+        if (user == null || user.IsDeleted) {
+            _l.w($"Handoff failed: {email}");
+            return Redirect(AppSettings.LogInPath);
+        }
+        await _signInManager.SignInAsync(user, isPersistent: true);
+        _l.i($"Handoff: {email}");
+        await LoginService.RecordAsync(email, user, true, LoginSourceEnum.Web, Request.GetIp(), Request.GetUserAgent());
+        return Redirect("/");
     }
 
     [HttpPost, Authorize, ValidateAntiForgeryToken]

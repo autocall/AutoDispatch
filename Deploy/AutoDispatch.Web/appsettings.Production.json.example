@@ -15,7 +15,8 @@
     "Sms": { "Bandwidth": { "ApplicationId": "<V1 BandwidthApplicationId>", "Url": "<V1 BandwidthUrl>", "User": "<V1 BandwidthUser>", "Password": "<V1 BandwidthPassword>" } },
     "OpenAI": { "ApiKey": "<V1 OPENAI_API_KEY>" },
     "Keeppingin": { "ApiKey": "<V1 KeepPinginGoogleMapApiKey>" },
-    "Vodia": { "FtpLogin": "pbx_ftp", "FtpPassword": "<Vodia PBX FTP password, as in AutoCall V3 appsettings.Production.json>" }
+    "Vodia": { "FtpLogin": "pbx_ftp", "FtpPassword": "<Vodia PBX FTP password, as in AutoCall V3 appsettings.Production.json>" },
+    "SiteMoved": { "HandoffKey": "<optional: the same value as SiteMovedHandoffKey in V1 Web.config and in AutoCall V3; empty disables sign-in from the old site>" }
   },
   "Logging": {
     "LogLevel": {

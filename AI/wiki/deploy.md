@@ -77,6 +77,12 @@ Map:Key, Metric:Token` — как в V3; dispatch-специфичные: `Carri
 `Bnsf`, `DatRate`, `Keeppingin`, `Vodia` (FTP CDR для Call Report, как AutoCall V3 — без него Release не стартует), `GmailSmtp` (если письма компаний идут через Gmail, а не Mailgun — **уточнить**),
 `SetupPacketVersion`, `FilesPath: /files` (подкаталоги `_recycle`, `_temp`, `_fonts` — последний для `wingding.ttf`, которого нет в репозитории, см. [[plan]] «Шрифты в репозитории»). `AllowedHosts` = `dispatch.myautocall.net`.
 
+`SiteMoved:HandoffKey` (с 2026-12-02, необязательный, как в AutoCall V3) — вход без пароля по кнопке страницы «сайт переехал»
+старого `myautocall.net`: V1 `SiteMovedController` подписывает пропуск, `POST Account/Handoff` проверяет (`SiteMovedHandoff`:
+срок до 5 минут, адресат `dispatch`, одноразовый). Значение то же, что `SiteMovedHandoffKey` в Web.config V1 и в V3. Пусто — вход выключен.
+Старый сайт также переадресует сюда (307, тот же путь) публичные ссылки V1: `/CarrierRegistration`, `/Confirmation`,
+`/Print/SetupPacket`, `/Dispatch/UpdateLocation`.
+
 **OpenAI (проверено 2026-11-27):** ключ `sk-oaRqV…IMYO` — тот же, что в исходниках V1, — OpenAI отклоняет (`Incorrect API key provided` в `logs/openai` от 2026-11-20 и 2026-11-22). Разбор rate confirmation из PDF не работает, пока в `Secrets:OpenAI:ApiKey` не будет действующий ключ. Проверять только на сервере: OpenAI забирает страницы PDF по URL `{Website}/Temp/…`, с `localhost` он их не получит.
 
 ## Что меняется в `Program.cs` относительно V3
@@ -92,7 +98,7 @@ setup packet (`DownloadFileMC/COI`) с проверкой доступа, как
 копия V3: MSBuild VS 18, `tar | ssh` в `/home/autodispatch/download`. Подпись манифестов — сертификат AutoCall V3 (решено 2026-11-19):
 `AutoCall.Publish_3_TemporaryKey.pfx` скопирован из `AutoCallV3/Repo/Sources/App/AutoCall.View` в `Sources/App/AutoCall.WPF` (в `.gitignore`),
 отпечаток `F3C16FA5…FFF9E`, `CN=AutoCall`, самоподписанный до 2126; для подписи должен стоять в `CurrentUser\My` машины, с которой публикуют.
-Проверено 2026-11-19 пробным `msbuild /t:Publish` без выгрузки. Тот же ключ нужен для всех обновлений — хранить копию `.pfx`. В `/home/autodispatch/download` вручную положить `New Driver Application Package.pdf` из V1 `Web/Download`
+Проверено 2026-11-19 пробным `msbuild /t:Publish` без выгрузки. Тот же ключ нужен для всех обновлений — хранить копию `.pfx`. В `/home/autodispatch/download` вручную положить (✅ 2026-12-02 на `3.147.173.23`) `New Driver Application Package.pdf` из V1 `Web/Download`
 (353 КБ, 2020): бланк пакета документов для приёма нового водителя, который диспетчер скачивает ссылкой в шапке справочника
 Drivers (`DriversDialog`) — App берёт его с `{WebUrl}/Download/`. `fw9.pdf` из той же папки V1 не нужен: W-9 сервер берёт из `DocumentsPath`. Подробнее — [[app]].
 

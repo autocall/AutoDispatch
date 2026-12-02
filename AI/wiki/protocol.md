@@ -72,6 +72,8 @@ if (result is Task) { await task; result = task.GetType().GetProperty("Result").
   Agent < Warehouse < Dispatcher < Sales < Accounting < Owner < Admin) или входит в `ExtraRoles`; без ролей — разрешено (как цикл V1).
 - `Logic/Services/Dispatch/DispatchPollRegistry.cs` — singleton (`Program.cs`): `Begin(userId, RequestAborted)` отменяет предыдущее ожидание
   того же пользователя (V1 `CurrentTasks`), `End` снимает своё; отменённый запрос получает `Failed` с `EventId` = входящий, без записи в лог. `Count` — для метрик (этап 9).
+  Известная проблема (2026-12-02, не решено): один пользователь на двух ПК — опросы отменяют друг друга по кругу, App пишет в лог
+  «_engine_EventReceived: A task was canceled.», чужие изменения приходят с задержкой до ~5 с. Оставлено как в V1, варианты — [[plan]] «Решить» — «Long-polling с двух ПК».
 - `DispatchJson.MscorlibBinder.BindToType` — `$type` только из сборок `AutoDispatch.Dtos`, `System.Private.CoreLib`, `System.Collections`
   (рекурсивно по generic-аргументам и массивам), иначе `JsonSerializationException`.
 - `[DisableRequestSizeLimit]` на `Request` (V1 `maxRequestLength` ≈ без ограничения, `FileSave` несёт файл в JSON); в nginx нужен `client_max_body_size`.
