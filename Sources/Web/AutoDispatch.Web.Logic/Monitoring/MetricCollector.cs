@@ -12,8 +12,8 @@ public class MetricCollector {
     private class Bucket {
         public readonly Dictionary<MetricTypeEnum, List<int>> Values = new();
         /// <summary>
-        ///     DistinctUsers и LastPerUser: userId → признак </summary>
-        public readonly Dictionary<MetricTypeEnum, Dictionary<Guid, bool>> Users = new();
+        ///     DistinctUsers и LastPerUser: userId (Id груза у TrackedLoads) или сессия App → признак </summary>
+        public readonly Dictionary<MetricTypeEnum, Dictionary<string, bool>> Users = new();
     }
 
     private readonly Dictionary<DateTime, Bucket> _buckets = new();
@@ -55,20 +55,20 @@ public class MetricCollector {
     }
 
     public void AddUser(MetricTypeEnum type, Guid userId, bool flag) {
-        lock (_lock) {
-            var users = this.Current().Users;
-            if (users.TryGetValue(type, out var map) == false) {
-                users[type] = map = new Dictionary<Guid, bool>();
-            }
-            map[userId] = MetricConverter.TypeToKind(type) == MetricKindEnum.LastPerUser
-                ? flag
-                : map.GetValueOrDefault(userId) || flag;
-        }
+        this.AddUser(type, userId.ToString(), flag);
     }
 
-    public void AddClientReport(Guid userId, ClientMetricsDto dto) {
+    /// <summary>
+    ///     Пользователь и запуск App — парой метрик (Online, Active): логин бывает общим на нескольких ПК, на странице — «логины · App».
+    ///     session — из X-Request-Id; нет заголовка — запуск считается по userId </summary>
+    public void AddUserSession(MetricTypeEnum usersType, MetricTypeEnum sessionsType, Guid userId, string session) {
+        this.AddUser(usersType, userId, true);
+        this.AddUser(sessionsType, AppKey(userId, session), true);
+    }
+
+    public void AddClientReport(Guid userId, string session, ClientMetricsDto dto) {
         // отчёт приходит, пока App открыт, — уже онлайн
-        this.AddUser(MetricTypeEnum.OnlineUsers, userId, true);
+        this.AddUserSession(MetricTypeEnum.OnlineUsers, MetricTypeEnum.OnlineSessions, userId, session);
         // телефония — как AutoCall V3
         foreach (var call in dto.Calls ?? []) {
             if (MetricConverter.CallTypes(call.Service) is not { } types) {
@@ -78,7 +78,7 @@ public class MetricCollector {
             this.Add(types.Errors, call.Errors);
         }
         if (dto.SipRegistered is { } registered) {
-            this.AddUser(MetricTypeEnum.AbtoPhoneUnregisteredUsers, userId, registered == false);
+            this.AddUser(MetricTypeEnum.AbtoPhoneUnregisteredUsers, AppKey(userId, session), registered == false);
         }
         this.Add(MetricTypeEnum.AppExceptions, dto.Exceptions);
         this.Add(MetricTypeEnum.AppSlowRequests, dto.SlowRequests);
@@ -109,6 +109,20 @@ public class MetricCollector {
     }
 
     #region [ private ]
+
+    private void AddUser(MetricTypeEnum type, string key, bool flag) {
+        lock (_lock) {
+            var users = this.Current().Users;
+            if (users.TryGetValue(type, out var map) == false) {
+                users[type] = map = new Dictionary<string, bool>();
+            }
+            map[key] = MetricConverter.TypeToKind(type) == MetricKindEnum.LastPerUser
+                ? flag
+                : map.GetValueOrDefault(key) || flag;
+        }
+    }
+
+    private static string AppKey(Guid userId, string session) => session ?? userId.ToString();
 
     private Bucket Current() {
         var now = RoundMinute(_utcNow());

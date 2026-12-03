@@ -60,6 +60,14 @@
                      h:PasswordHelper.Password="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                      IsEnabled="{Binding State, Converter={StaticResource LoginStateToBooleanConverter}}" />
 
+        <!-- Пользователи AutoCall ставили AutoDispatch по ошибке — подсказка, где их приложение (как окно входа AutoCall V3) -->
+        <TextBlock Grid.Row="3" Grid.ColumnSpan="4" Margin="5,0,5,5" TextWrapping="Wrap" FontSize="11"
+                   Foreground="{x:Static SystemColors.GrayTextBrush}">
+            <Run Text="Using AutoCall? This is the AutoDispatch app. Download AutoCall at"/>
+            <Hyperlink NavigateUri="https://v3.myautocall.net/Download"
+                       RequestNavigate="OnLinkNavigate">v3.myautocall.net/Download</Hyperlink>
+        </TextBlock>
+
         <!--Error message-->
         <TextBlock x:Name="tbError"
                    Grid.Row="4" Grid.ColumnSpan="4" TextWrapping="Wrap"

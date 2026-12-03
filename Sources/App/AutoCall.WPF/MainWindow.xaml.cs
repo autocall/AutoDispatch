@@ -350,11 +350,18 @@ namespace AutoCall.WPF {
         }
 
         private bool _сlosed = false;
+        private bool _closing;
 
         /// <summary>
         ///     On main window closing </summary>
         private async void OnWindowClosing(object sender, System.ComponentModel.CancelEventArgs args) {
             if (_сlosed == false) {
+                if (_closing) {
+                    // повторный крестик, пока идёт сохранение настроек: окно закроет первый вызов (bugs B6)
+                    args.Cancel = true;
+                    return;
+                }
+                _closing = true;
                 _l.Stop();
                 MicroSIPHelper.TryClose();
                 AbtoPhoneHelper.TryClose();
@@ -387,7 +394,9 @@ namespace AutoCall.WPF {
                 await _settings.SaveSettingsAsync();
                 _metrics.Dispose();
                 _сlosed = true;
-                Close();
+                // без изменённых секций SaveSettingsAsync завершается синхронно — мы ещё внутри Closing, а Close() там WPF запрещает
+                // («Cannot … Close … while a Window is closing», bugs B6); в V1 перед Close() всегда был асинхронный Logout
+                _ = Dispatcher.InvokeAsync(Close);
             }
         }
 

@@ -957,3 +957,112 @@ V1: `QuartzScheduler` = `false` (задачи V1 выключены). `autodispa
 и отправки почты/SMS. По БД info@agkexpress.com с 2026-12-01 создала 14 и изменила 22 груза — в логах не видно. Пользователь хочет видеть
 действия, чтобы при ошибке восстановить последовательность. Предложение (Information в `ApiDispatchController.InvokeAsync` по `IsChange`)
 записано в [[plan]] «Решить» — «Действия пользователей App в логе», решение не принято.
+
+## [2026-12-02] decision | Действия пользователей App в логе — что логировать
+
+Решено: сервер — Information на каждый успешный изменяющий запрос `Api/Dispatch/Request`, включая `Location*Changed`; App (scope `ui`) —
+(1) все сообщения `MessageBoxEx`, (2) открытие/закрытие окон `BaseDispatchDialog`, (3) переключение досок, карта, настройки, справочники
+в главном окне. Не логировать экспорт, печать, фильтры, клики и ввод. Реализация не начата. [[plan]] «Действия пользователей App в логе».
+
+## [2026-12-02] query | «A task was canceled» у второго клиента — общий логин на трёх ПК
+
+lukasz@gta-network.com: сессии App на трёх разных машинах (DESKTOP2, LAPTOP-CJUQ1T73, DESKTOP-FPDPNG9) под одним логином — опросы
+отменяют друг друга. Старый сервер V1 не влияет: реестр опросов — в памяти процесса нового сервера. Дописано в [[plan]] «Long-polling с двух ПК».
+
+## [2026-12-02] create | Страница bugs — баги в работе
+
+По просьбе пользователя: отдельная страница [[bugs]] для ошибок после запуска — симптом, причина, пользователи, на которых
+воспроизводится, варианты, решение; последующие ошибки пишутся туда. B1 — long-polling при общем логине (info@agkexpress.com,
+lukasz@gta-network.com). Ссылки из [[plan]] «Long-polling с двух ПК», index, хаб.
+
+## [2026-12-02] ops | MCP db-readonly: доступ к autodispatch_log
+
+Скрипт `DataBase/grant readonly autodispatch_log.sql` (как V3 `grant readonly autocall_v3_log.sql`) выполнен пользователем — `ClaudeReadonly`
+читает `Log`, `Metric`, `UserActivity`, `UserLogin`. Первым запросом дособраны данные [[bugs]] B1: info@agkexpress.com — 3 компьютера, 255 записей;
+lukasz@gta-network.com — 4 компьютера, 572 записи; других пользователей с ошибкой нет.
+
+## [2026-12-02] query | Разбор боевых логов: B2–B5 и наблюдения
+
+Ошибки и предупреждения `autodispatch_log.dbo.Log` с запуска (2026-12-01 10:00 UTC), кроме B1. Заведены [[bugs]]: B2 — Distance
+`REQUEST_DENIED` от Google (21 ошибка, вероятно ограничение ключа по IP или выключенный API); B3 — `history-cleanup`: `finally` с
+`CommandTimeout = -1` скрывает настоящую ошибку очистки; B4 — webhook CarrierView без `load` → NRE; B5 — `ExceptionHandler` пишет без
+UserName/Session (стоит до `RequestContextMiddleware`). Наблюдения: входы пользователей AutoCall без dispatch, 100 с `LoadLoads` у одного ПК,
+разрыв сети у клиента. Ошибки метрик 2026-12-01 10:12–10:14 — во время переноса БД, до запуска контейнера.
+
+## [2026-12-02] ops | B2: причина REQUEST_DENIED подтверждена
+
+С хоста `3.147.173.23` запрос Distance Matrix с ключом `GoogleMap:Api` из `appsettings.Production.json` (ключ не выводился): `REQUEST_DENIED`,
+«not authorized to use this API key. Request received from IP address 3.147.173.23». Исправление — добавить IP в ограничения ключа в
+Google Cloud Console (делает пользователь). [[bugs]] B2.
+
+## [2026-12-02] ops | B2 исправлен — Distance работает
+
+Пользователь добавил `3.147.173.23` в IP-ограничения ключа `GoogleMap:Api` в Google Cloud Console; повторный запрос Distance Matrix с хоста —
+`"status" : "OK"` (Chicago → Detroit, 455 км). [[bugs]] B2 закрыт.
+
+## [2026-12-02] query | webhook CarrierView: приходит через перенаправление со старого сайта
+
+`POST https://myautocall.net/Dispatch/UpdateLocation` → 307 на `dispatch.myautocall.net`; `www.myautocall.net` не отвечает. Последнее обновление
+трекера в `autocall` 11:06 UTC, первый webhook в `autodispatch_log` 11:07 UTC, далее 24 → 138 в час (3 → 23 трекера). С запуска V3 до 11:06 позиции
+шли в V1. Адрес webhook в CarrierView нужно сменить до выключения старого сервера — [[deploy]] «Переключение с V1».
+
+## [2026-12-03] query | логи за 2026-12-02 14:00 – 12-03 05:46 UTC: новые ошибки
+
+Новый баг B6: `Unhandled Exception` при закрытии App у lukasz@gta-network.com (2 ПК, 19:52 и 19:54 UTC): `Close()` в `MainWindow.OnWindowClosing`
+вызывается внутри Closing, когда `SaveSettingsAsync` завершается синхронно. Наблюдения: сбой Brokersnapshot 00:00–02:00 UTC (~300 ошибок
+геокодинга, восстановилось само), неудачный вход olivia@prolinetransport.com (пользователь AutoCall), сеть у ПК lukasz. B1 продолжается у тех же
+двоих, B2 — последняя ошибка 15:04 UTC, B4 не повторялся, B3 — следующий запуск очистки в 07:00 UTC. Записано в [[bugs]].
+
+## [2026-12-03] fix | B6 «App Error» при закрытии App
+
+`MainWindow.OnWindowClosing`: `Close()` → `_ = Dispatcher.InvokeAsync(Close)` и флаг `_closing` от повторного крестика. Сборка прошла, в UI не
+проверено, App не опубликован. В [[bugs]] B1 к варианту 1 дописаны нагрузка, наличие сессии в `X-Request-Id` у Response и смена смысла метрики.
+
+## [2026-12-03] fix | B1 long-polling по запуску App; Online и Active — «логины · App»
+
+Решение пользователя: вариант 1 по B1 и метрики по запуску App. `DispatchPollRegistry` — ключ `(userId, сессия X-Request-Id)`, без сессии — как V1;
+`ApiBaseController.GetAppSession`; `MetricCollector.AddUserSession`, новые `OnlineSessions` 51 и `ActiveSessions` 15 (без миграции — `MetricId` tinyint
+без справочника); `/Admin/Metrics`: Online и Active — «логины · App» (подпись `logins · App` в заголовке), Polling — запуски App, AbtoPhone без
+регистрации — по запуску App. Отступления от V1 и V3 записаны в [[plan]] «Long-polling с двух ПК». Сборка и 12 unit-тестов прошли, HTTP-тесты не
+запускались; сервер не опубликован. Обновлены [[bugs]] B1, [[protocol]], [[app]].
+
+## [2026-12-03] query | что осталось по багам; B3 повторился
+
+B3 `history-cleanup` упал второй раз (2026-12-03 07:02 UTC), очистка не прошла ни разу. Вероятная настоящая причина — внешние ключи `NO_ACTION` на
+`HistoryObject` в схеме V3 (`FK_Event_HistoryObject_HistoryId`, `FK_Yard_HistoryObject_HistoryId`): запрос V1 удаляет снимки раньше событий. Других новых
+ошибок с 05:46 UTC нет. Записано в [[bugs]] B3.
+
+## [2026-12-03] fix | B3 чистка истории: причина подтверждена, исправлено и проверено на локальной БД
+
+Причина: ключи `NO_ACTION` на `HistoryObject` — локально старый запрос даёт ошибку 547 `FK_Event_HistoryObject_HistoryId`; на проде под правило попадают
+только 5 текущих снимков `Yard`. `HistoryCleanupService`: `ResetCommandTimeout` при −1, отбор в `#history`, события и снимки — одной транзакцией, события
+раньше, исключение `Yard`, счётчики удалённого в лог. Проверка: копия локальной БД, снимок «до» (строки, контрольные суммы 35 таблиц, наборы Id), прогон —
+удалено ровно ожидаемое (9 снимков, 5 событий), остальное без изменений; тест `22_HistoryCleanup`; 44 теста без сервера проходят. Найдено: в V1 удаление
+снимков не работало никогда (NULL в `HistoryWarehouseId` под `NOT IN`) — после выкладки V3 начнёт удалять то, что V1 хранил; вопрос в [[plan]] «Решить» —
+«Чистка снимков истории»; поправка посылки в [[data-migration]]. Обновлены [[bugs]] B3, [[plan]], [[data-migration]].
+
+## [2026-12-03] decision | подсказка для пользователей AutoCall на входе; чистка снимков отложена
+
+App `LoginDialog` и сайт `Account/LogIn`: под полями — «Using AutoCall? This is the AutoDispatch app/site. Download AutoCall at v3.myautocall.net/Download»,
+как в AutoCall V3 (там — ссылка на dispatch.myautocall.net/Download). Сборки App (MSBuild) и сервера прошли, CSS (`npm run build:css`) содержит
+`text-base-content/60`; страница и окно глазами не проверены. Решение по чистке снимков отложено пользователем — [[plan]] «Чистка снимков истории».
+
+## [2026-12-03] fix | Debug: SMS и запись в CarrierView не отправляются
+
+`BaseWebService.IsBlockedInDebug` — в Debug `SmsWebService.SendSmsAsync` и не-GET запросы `CarrierViewWebService` не уходят наружу (warning в лог,
+`Failed` «Debug: … is not sent»); в Release — без изменений. Причина: локальная БД — копия боевой, `load-send-sms` раз в 5 мин слал бы SMS на настоящий
+номер склада TORPEDO, создание трекера — SMS водителю. Тест `18_DebugEmail.Test02`, сборки Debug и Release прошли. [[audit]] D8.
+
+## [2026-12-03] fix | App: сигнал второго запуска — AutoDispatch.ShowMe
+
+`SingleInstanceWindow` (`NativeMethods.WM_SHOWME`): `RegisterWindowMessage("WM_SHOWME")` → `"AutoDispatch.ShowMe"`, как AutoCall V3 (`"AutoCall.ShowMe"`):
+у пользователя, работающего в обоих приложениях, повторный запуск одного не поднимает окно другого. Мьютексы и так разные. Сборка App прошла.
+
+## [2026-12-03] deploy | сервер и App 1.0.0.1
+
+Удаление снимков в чистке выключено до решения (`AppSettings.HistoryCleanupSnapshots = false`, [[plan]] «Чистка снимков истории»). Перед выкладкой:
+100 тестов Debug против локального `dotnet watch` (вкл. HTTP), `22_HistoryCleanup` в Release против локальной БД (снимки не удаляются, без ошибки).
+Сервер: `publish-autodispatch-web.ps1`, контейнер `autodispatch.web:6487a99` перезапущен 10:56 UTC; `/Test` и `/Health` — 200, на `/Account/LogIn` подсказка
+про AutoCall, ошибок после старта нет (у App — `Connection lost: 502` на время перезапуска). Тег образа — тот же `6487a99`, что у прошлой выкладки
+(изменения не закоммичены): прежний образ откатом по тегу не поднять. App: `publish-autodispatch-app.ps1`, 1.0.0.1, `minimumRequiredVersion` 1.0.0.1.
+Вошло: [[bugs]] B1, B3, B6, метрики «логины · App», подсказка на входе, Debug без SMS и записи в CarrierView, сигнал «AutoDispatch.ShowMe».

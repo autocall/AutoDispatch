@@ -6,7 +6,10 @@ using System.Windows.Interop;
 namespace AutoCall.WPF.Dialogs {
     internal class NativeMethods {
         public const int HWND_BROADCAST = 0xffff;
-        public static readonly int WM_SHOWME = RegisterWindowMessage("WM_SHOWME");
+        /// <summary>
+        ///     Своё имя, как AutoCall V3 («AutoCall.ShowMe»), не общее "WM_SHOWME": у пользователя, работающего в обоих,
+        ///     повторный запуск одной программы поднимал бы окно другой. </summary>
+        public static readonly int WM_SHOWME = RegisterWindowMessage("AutoDispatch.ShowMe");
         [DllImport("user32")]
         public static extern bool PostMessage(IntPtr hwnd, int msg, IntPtr wparam, IntPtr lparam);
         [DllImport("user32")]

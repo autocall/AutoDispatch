@@ -11,6 +11,12 @@
                 <img class="h-32" src="~/images/logo.png" asp-append-version="true" alt="AutoDispatch" />
             </h1>
             <partial name="_LogInFormPart" model="Model" />
+            @* пользователи AutoCall ставили AutoDispatch по ошибке — то же, что в окне входа App (как LogIn AutoCall V3) *@
+            @* серый как у «Remember me» (daisyUI .label — 60% цвета текста); сам .label не годится — запрещает перенос *@
+            <p class="text-sm text-center text-base-content/60">
+                Using AutoCall? This is the AutoDispatch site. Download AutoCall at
+                <a class="link" href="https://v3.myautocall.net/Download">v3.myautocall.net/Download</a>
+            </p>
         </div>
     </div>
 </div>

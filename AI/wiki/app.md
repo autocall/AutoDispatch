@@ -51,7 +51,8 @@ AutoCall V3 (`AutoCallV3/Repo/AI/wiki/app-v3.md`). Сделано 2026-11-19; с
   диагностикой COM в Details; `CreateAbtoPhone` проверяет регистрацию интерфейса и перерегистрирует (код регистрации — `AutoPhoneV2/Services/SipVoipSdk`,
   т. к. `AutoDispatch.Logic` ссылается на AutoPhoneV2); `IsCallError` (SIP 401/403/404/407/484/488/5xx кроме 603) → `abtophone_state.Failed`.
   `ClientMetrics`: `CallEnded/CallFailed` по `CallServiceType`, `SetSipRegistered` → сервер `MicroSip/AbtoPhone Call(Error)Counter`,
-  `AbtoPhoneUnregisteredUsers` (номера 42–46 как V3), колонки MicroSIP и AbtoPhone на `/Admin/Metrics`.
+  `AbtoPhoneUnregisteredUsers` (номера 42–46 как V3; с 2026-12-03 — по запуску App, а не по пользователю, [[plan]] «Long-polling с двух ПК»),
+  колонки MicroSIP и AbtoPhone на `/Admin/Metrics`.
 - **Telerik R1 2022** — `RichTextBoxUI` слит в `Telerik.Windows.Controls.RichTextBox.dll`, иконки ленты редактора — `…RichTextBox;component/RichTextBoxUI/Images/MSOffice/`
   (`RichTextEditor.xaml`, 185 иконок сверены с ресурсами сборки 2026-11-19).
 - **Сканер** — TwainDotNet по `HintPath` + log4net пакетом; `Process.Start` с `UseShellExecute = true` (Paint, файлы, ссылки — во всём App).

@@ -109,6 +109,10 @@ Drivers (`DriversDialog`) — App берёт его с `{WebUrl}/Download/`. `fw
   Путь в V3 тот же (`CarrierViewController`, перенесён 2026-11-22), меняется только домен. Пока адрес не сменён, позиции и статусы
   трекеров приходят в V1, а V3 обновляет их только по Sync Tracker. Проверка после смены: `CarrierViewLastUpdatedDate` у грузов с
   трекером в `autodispatch` растёт, в логе `UpdateLocation: …` ([[app-testing]] 6.14).
+  **Состояние 2026-12-02:** webhook доходят до V3 через 307 со старого сайта (`POST https://myautocall.net/Dispatch/UpdateLocation` → 307 на
+  `https://dispatch.myautocall.net/…`): последнее обновление в `autocall` — 11:06 UTC, первый webhook в V3 — 11:07 UTC, дальше ~100–140 в час.
+  С 2026-12-01 10:28 до 2026-12-02 11:06 позиции шли в V1. Адрес в CarrierView всё равно сменить — после выключения старого сервера
+  перенаправление пропадёт (`www.myautocall.net` уже не отвечает).
 
 ## Бэкап
 

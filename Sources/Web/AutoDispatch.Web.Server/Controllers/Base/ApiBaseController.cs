@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using AutoDispatch.Web.Common;
 using AutoDispatch.Web.Logic;
+using AutoDispatch.Web.Server.Infrastructure;
 
 namespace AutoDispatch.Web.Server.Controllers;
 
@@ -30,5 +31,11 @@ public abstract class ApiBaseController : BaseController {
             }
         }
         await next();
+    }
+
+    /// <summary>
+    ///     Запуск App из X-Request-Id («{сессия}-{номер}», BaseApi App); null — заголовка нет </summary>
+    protected string GetAppSession() {
+        return RequestContextMiddleware.SessionOf(Request.Headers["X-Request-Id"].ToString());
     }
 }

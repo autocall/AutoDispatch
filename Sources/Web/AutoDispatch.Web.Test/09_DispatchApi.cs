@@ -115,7 +115,8 @@ public class DispatchApi_Test {
         Assert.Single(events);
         var currentEventId = first.EventId;
 
-        // второй опрос того же пользователя отменяет первый: первый — Failed, второй досиживает EventWaitTimeout и отдаёт пустое событие
+        // второй опрос того же пользователя без X-Request-Id (ключ — пользователь, как V1; с сессией — Test05) отменяет первый:
+        // первый — Failed, второй досиживает EventWaitTimeout и отдаёт пустое событие
         stopwatch.Restart();
         var waiting = Post(http, "Response", new EventRequest { Data = new EventNotificationRequestData(userId, currentEventId, new[] { (byte)EventTypeDto.Driver }) });
         await Task.Delay(500);
@@ -180,6 +181,37 @@ public class DispatchApi_Test {
         var distance = await http.GetAsync($"{AppSettings.Website}/Api/Dispatch/Helpers/Distance?lat1=32.78&lng1=-96.8&lat2=29.76&lng2=-95.37");
         _output.WriteLine($"Distance: {distance.StatusCode} {await distance.Content.ReadAsStringAsync()}");
         Assert.NotEqual(HttpStatusCode.Unauthorized, distance.StatusCode);
+    }
+
+    /// <summary>
+    ///     Ожидание событий — на запуск App (bugs B1, решено 2026-12-03): опрос другого ПК под тем же логином не отменяет ожидание,
+    ///     новый опрос того же запуска — отменяет; без X-Request-Id — по пользователю, как V1 </summary>
+    [Fact]
+    public void Test05_PollPerAppSession() {
+        var polls = new DispatchPollRegistry();
+        var user = Guid.NewGuid();
+
+        var pc1 = polls.Begin(user, "pc1", CancellationToken.None);
+        var pc2 = polls.Begin(user, "pc2", CancellationToken.None);
+        Assert.False(pc1.IsCancellationRequested);
+        Assert.Equal(2, polls.Count);
+
+        // переподключение pc1: старое ожидание отменено, pc2 не тронут; конец старого не снимает новое
+        var pc1Again = polls.Begin(user, "pc1", CancellationToken.None);
+        Assert.True(pc1.IsCancellationRequested);
+        Assert.False(pc2.IsCancellationRequested);
+        polls.End(user, "pc1", pc1);
+        Assert.Equal(2, polls.Count);
+        polls.End(user, "pc1", pc1Again);
+        polls.End(user, "pc2", pc2);
+        Assert.Equal(0, polls.Count);
+
+        // без сессии — как V1: второй опрос пользователя отменяет первый
+        var first = polls.Begin(user, null, CancellationToken.None);
+        var second = polls.Begin(user, null, CancellationToken.None);
+        Assert.True(first.IsCancellationRequested);
+        Assert.False(second.IsCancellationRequested);
+        Assert.Equal(1, polls.Count);
     }
 
     /// <summary>

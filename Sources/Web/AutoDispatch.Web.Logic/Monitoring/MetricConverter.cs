@@ -32,7 +32,9 @@ public static class MetricConverter {
             case MetricTypeEnum.WebDiskUsedMb:
                 return MetricKindEnum.Median;
             case MetricTypeEnum.OnlineUsers:
+            case MetricTypeEnum.OnlineSessions:
             case MetricTypeEnum.ActiveUsers:
+            case MetricTypeEnum.ActiveSessions:
             case MetricTypeEnum.TrackedLoads:
                 return MetricKindEnum.DistinctUsers;
             case MetricTypeEnum.AbtoPhoneUnregisteredUsers:

@@ -256,7 +256,8 @@ namespace AutoDispatch.Logic.Managers {
                             EventReceived?.Invoke(wrapper.Response);
                             SetState(ConnectionStatus.Connected);
                             if (wrapper.Response.Status == ResponseStatus.Failed) {
-                                // сервер ответил ошибкой (сбой опроса, отмена опросом того же пользователя с другого ПК) — без паузы опрос шёл бы непрерывно
+                                // сервер ответил ошибкой (сбой опроса) — без паузы опрос шёл бы непрерывно. Отмены опросом того же логина с другого ПК
+                                // с 2026-12-03 нет: сервер ждёт по запуску App (AI/wiki/bugs.md B1)
                                 Thread.Sleep(TimeSpan.FromSeconds(5));
                             }
                         } else if (IsUnauthorized(wrapper)) {

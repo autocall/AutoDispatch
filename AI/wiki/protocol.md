@@ -70,10 +70,11 @@ if (result is Task) { await task; result = task.GetType().GetProperty("Result").
 - Проверки на каждом запросе: `Data.UserId == NameIdentifier` токена; `AdUser.IsDeleted` через `UserManager` (V1 — `VerifyId`); роли из claims
   `ClaimTypes.Role` → `RoleEnum`, `HasAccess` = каждая роль пользователя ≥ `MinAccess.Role` по порядку `RoleEnum` (совпадает с `Display(order)` V1:
   Agent < Warehouse < Dispatcher < Sales < Accounting < Owner < Admin) или входит в `ExtraRoles`; без ролей — разрешено (как цикл V1).
-- `Logic/Services/Dispatch/DispatchPollRegistry.cs` — singleton (`Program.cs`): `Begin(userId, RequestAborted)` отменяет предыдущее ожидание
-  того же пользователя (V1 `CurrentTasks`), `End` снимает своё; отменённый запрос получает `Failed` с `EventId` = входящий, без записи в лог. `Count` — для метрик (этап 9).
-  Известная проблема (2026-12-02, не решено): один пользователь на двух ПК — опросы отменяют друг друга по кругу, App пишет в лог
-  «_engine_EventReceived: A task was canceled.», чужие изменения приходят с задержкой до ~5 с. Оставлено как в V1, варианты — [[plan]] «Решить» — «Long-polling с двух ПК».
+- `Logic/Services/Dispatch/DispatchPollRegistry.cs` — singleton (`Program.cs`): `Begin(userId, session, RequestAborted)` отменяет предыдущее ожидание
+  того же запуска App — пользователь + сессия из `X-Request-Id` (`ApiBaseController.GetAppSession`), `End` снимает своё; отменённый запрос получает
+  `Failed` с `EventId` = входящий, без записи в лог. Без сессии — ключ по пользователю, как V1 `CurrentTasks`. `Count` — запуски App в long-polling (метрика Polling).
+  **Отступление от V1 (2026-12-03):** в V1 ключ — пользователь, и ПК под общим логином отменяли опросы друг друга по кругу (App писал
+  «_engine_EventReceived: A task was canceled.», чужие изменения приходили с задержкой до ~5 с) — [[plan]] «Решить» — «Long-polling с двух ПК», [[bugs]] B1.
 - `DispatchJson.MscorlibBinder.BindToType` — `$type` только из сборок `AutoDispatch.Dtos`, `System.Private.CoreLib`, `System.Collections`
   (рекурсивно по generic-аргументам и массивам), иначе `JsonSerializationException`.
 - `[DisableRequestSizeLimit]` на `Request` (V1 `maxRequestLength` ≈ без ограничения, `FileSave` несёт файл в JSON); в nginx нужен `client_max_body_size`.

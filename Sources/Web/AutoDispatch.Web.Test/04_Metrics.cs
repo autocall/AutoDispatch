@@ -34,11 +34,11 @@ public class Metrics_Test {
     [Fact]
     public void Test01_TwoReportsPerMinute() {
         var collector = new MetricCollector(() => _now);
-        collector.AddClientReport(User1, Report(exceptions: 1, sip: true));
+        collector.AddClientReport(User1, "s1", Report(exceptions: 1, sip: true));
         _now = _now.AddSeconds(30);
-        collector.AddClientReport(User1, Report(exceptions: 2, sip: false, abtoErrors: 2));
-        collector.AddClientReport(User2, Report(sip: true));
-        collector.AddClientReport(User3, Report());
+        collector.AddClientReport(User1, "s1", Report(exceptions: 2, sip: false, abtoErrors: 2));
+        collector.AddClientReport(User2, "s2", Report(sip: true));
+        collector.AddClientReport(User3, "s3", Report());
         Assert.Empty(collector.TakeClosed());
 
         _now = _now.AddMinutes(1);
@@ -119,9 +119,9 @@ public class Metrics_Test {
     [Fact]
     public void Test05_ClientSlowRequests() {
         var collector = new MetricCollector(() => _now);
-        collector.AddClientReport(User1, new ClientMetricsDto { SlowRequests = 2 });
-        collector.AddClientReport(User2, new ClientMetricsDto { SlowRequests = 1 });
-        collector.AddClientReport(User3, Report());
+        collector.AddClientReport(User1, "s1", new ClientMetricsDto { SlowRequests = 2 });
+        collector.AddClientReport(User2, "s2", new ClientMetricsDto { SlowRequests = 1 });
+        collector.AddClientReport(User3, "s3", Report());
 
         _now = _now.AddMinutes(1);
         var rows = collector.TakeClosed();
@@ -205,5 +205,30 @@ public class Metrics_Test {
         foreach (var name in changes) {
             Assert.True(handlers[name].IsChange, name);
         }
+    }
+
+    /// <summary>
+    ///     Online и Active — «логины · запуски App» (решено 2026-12-03): общий логин на двух ПК — один логин, два App;
+    ///     без X-Request-Id запуск считается по userId; AbtoPhone без регистрации — по запуску App, а не по логину </summary>
+    [Fact]
+    public void Test10_UsersAndAppSessions() {
+        var collector = new MetricCollector(() => _now);
+        collector.AddClientReport(User1, "pc1", Report(sip: true));
+        collector.AddClientReport(User1, "pc2", Report(sip: false));
+        collector.AddClientReport(User1, "pc1", Report(sip: true));
+        collector.AddClientReport(User2, null, Report());
+        collector.AddUserSession(MetricTypeEnum.ActiveUsers, MetricTypeEnum.ActiveSessions, User1, "pc1");
+        collector.AddUserSession(MetricTypeEnum.ActiveUsers, MetricTypeEnum.ActiveSessions, User1, "pc2");
+        collector.AddUserSession(MetricTypeEnum.ActiveUsers, MetricTypeEnum.ActiveSessions, User1, "pc2");
+
+        _now = _now.AddMinutes(1);
+        var rows = collector.TakeClosed();
+
+        Assert.Equal(2, Value(rows, MetricTypeEnum.OnlineUsers));
+        Assert.Equal(3, Value(rows, MetricTypeEnum.OnlineSessions));
+        Assert.Equal(1, Value(rows, MetricTypeEnum.ActiveUsers));
+        Assert.Equal(2, Value(rows, MetricTypeEnum.ActiveSessions));
+        // по логину последний отчёт pc1 скрыл бы, что pc2 не зарегистрирован
+        Assert.Equal(1, Value(rows, MetricTypeEnum.AbtoPhoneUnregisteredUsers));
     }
 }

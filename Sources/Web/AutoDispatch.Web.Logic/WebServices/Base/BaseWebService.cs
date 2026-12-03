@@ -1,11 +1,26 @@
 using System.Net;
+using AutoDispatch.Web.Common;
 using AutoDispatch.Web.Logic.Services;
 
 namespace AutoDispatch.Web.Logic.WebServices;
 
 /// <summary>
 ///     Внешние HTTP API (DAT, Truckstop, PBX): исключения ловятся внутри и превращаются в ApiResult.Failed </summary>
-public abstract class BaseWebService : IService { }
+public abstract class BaseWebService : IService {
+
+    /// <summary>
+    ///     Debug: локальная БД — копия боевой с настоящими телефонами складов и водителей и токенами CarrierView клиентов, поэтому то,
+    ///     что дошло бы до людей или аккаунтов клиентов (SMS, запись в CarrierView), не отправляется — в лог пишется, что не отправлено.
+    ///     Письма в Debug уходят только на AppSettings.DebugEmailRecipient (аудит D8). true — не отправлять </summary>
+    protected static bool IsBlockedInDebug(string what) {
+#if DEBUG
+        _l.w($"Debug: not sent — {what}");
+        return true;
+#else
+        return false;
+#endif
+    }
+}
 
 public sealed class ApiResult<T> {
 

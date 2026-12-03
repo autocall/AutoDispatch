@@ -10,7 +10,7 @@ using AutoDispatch.Web.Logic.Services;
 namespace AutoDispatch.Web.Server.Controllers;
 
 /// <summary>
-///     Отчёт App о своём состоянии раз в 30 с: в минутные метрики, пользователь — из токена </summary>
+///     Отчёт App о своём состоянии раз в 30 с: в минутные метрики, пользователь — из токена, запуск App — из X-Request-Id </summary>
 [Route("Api/Metrics")]
 public class ApiMetricsController : ApiBaseController {
 
@@ -23,7 +23,7 @@ public class ApiMetricsController : ApiBaseController {
         if (dto == null) {
             return JsonFail(HttpStatusCode.BadRequest, "Empty report");
         }
-        Service.AddClientReport(GetUserId(), dto);
+        Service.AddClientReport(GetUserId(), GetAppSession(), dto);
         return JsonSuccess();
     }
 

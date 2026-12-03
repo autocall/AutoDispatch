@@ -59,6 +59,10 @@ public class CarrierViewWebService : BaseWebService {
     }
 
     private async Task<ApiResult<T>> SendAsync<T>(string token, HttpMethod method, string url, object body) {
+        // создание трекера — SMS водителю от CarrierView; изменение и отключение — чужой аккаунт CarrierView. Чтение позиций в Debug идёт
+        if (method != HttpMethod.Get && IsBlockedInDebug($"CarrierView {method} {url}")) {
+            return ApiResult<T>.Failed(System.Net.HttpStatusCode.ServiceUnavailable, $"Debug: CarrierView {method} {url} is not sent");
+        }
         var stopwatch = Stopwatch.StartNew();
         var result = await SendCoreAsync<T>(token, method, url, body);
         _metrics.AddExternal(MetricTypeEnum.CarrierViewLatency, stopwatch.Elapsed, result.Success);

@@ -33,7 +33,8 @@ public enum MetricTypeEnum : byte {
     /// <summary> Дольше AppSettings.DispatchSlowRequest </summary>
     [Description("Request")]
     DispatchRequestSlowCounter = 9,
-    /// <summary> Пользователи, ждущие событий в Api/Dispatch/Response (замер раз в MetricFlushInterval) </summary>
+    /// <summary> Запуски App, ждущие событий в Api/Dispatch/Response (замер раз в MetricFlushInterval): ожидание — на запуск App,
+    ///     а не на пользователя (bugs B1, решено 2026-12-03) </summary>
     [Description("Polling")]
     DispatchPollUsers = 10,
 
@@ -52,10 +53,18 @@ public enum MetricTypeEnum : byte {
     /// <summary> Грузы, по которым за минуту пришла позиция водителя от CarrierView (webhook /Dispatch/UpdateLocation) </summary>
     [Description("Tracking")]
     TrackedLoads = 14,
+    /// <summary> Запуски App (сессия X-Request-Id), из которых за минуту прошёл изменяющий запрос: логин бывает общим на нескольких ПК,
+    ///     ActiveUsers считает логины, это — рабочие места (решено 2026-12-03) </summary>
+    [Description("Active")]
+    ActiveSessions = 15,
 
     /// <summary> App открыт: от пользователя за минуту пришёл отчёт </summary>
     [Description("Online")]
     OnlineUsers = 30,
+    /// <summary> Открытые App (сессия X-Request-Id), приславшие отчёт за минуту — как ActiveSessions к ActiveUsers.
+    ///     51: 31–41 — номера DAT/Truckstop V3, 48–49 не используются, 50 — AppSlowRequests </summary>
+    [Description("Online")]
+    OnlineSessions = 51,
 
     // телефония App (как AutoCall V3, номера те же; DAT/Truckstop 31–41 к AutoDispatch не относятся)
     [Description("MicroSIP")]
@@ -66,7 +75,8 @@ public enum MetricTypeEnum : byte {
     AbtoPhoneCallCounter = 44,
     [Description("AbtoPhone")]
     AbtoPhoneCallErrorCounter = 45,
-    /// <summary> Пользователи, у которых AbtoPhone не зарегистрирован на PBX (последний отчёт минуты); на странице — в ошибках AbtoPhone </summary>
+    /// <summary> Запуски App, у которых AbtoPhone не зарегистрирован на PBX (последний отчёт минуты): регистрация своя на каждом ПК,
+    ///     по пользователю при общем логине значение прыгало между ПК; на странице — в ошибках AbtoPhone </summary>
     [Description("AbtoPhone")]
     AbtoPhoneUnregisteredUsers = 46,
 

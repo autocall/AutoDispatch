@@ -24,6 +24,9 @@ public class SmsWebService : BaseWebService {
     }
 
     public async Task<ApiResult<string>> SendSmsAsync(string fromPhone, string toPhone, string message) {
+        if (IsBlockedInDebug($"SMS from {fromPhone} to {toPhone}: {message}")) {
+            return ApiResult<string>.Failed(System.Net.HttpStatusCode.ServiceUnavailable, $"Debug: SMS to {toPhone} is not sent");
+        }
         if (AppSettings.BandwidthUrl == null || AppSettings.BandwidthUser == null) {
             _l.w($"SMS to {toPhone} is not sent: Bandwidth is not configured");
             return ApiResult<string>.Failed(System.Net.HttpStatusCode.ServiceUnavailable, "Bandwidth is not configured");

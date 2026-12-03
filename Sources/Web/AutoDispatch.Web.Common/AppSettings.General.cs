@@ -170,6 +170,11 @@ public partial class AppSettings {
     ///     Снимки HistoryObject и Event старше этого срока удаляет HistoryCleanupService (V1 QuartzService historyExpires) </summary>
     public const int HistoryExpiresDays = 30;
     /// <summary>
+    ///     Удалять ли снимки HistoryObject старше HistoryExpiresDays и события на них. Выключено 2026-12-03 до решения пользователя
+    ///     (AI/wiki/plan.md «Чистка снимков истории»): V1 их фактически не удалял. Включить — первый прогон удалит всё, что к тому
+    ///     времени подпадёт под правило. Положения удалённых грузов чистятся всегда </summary>
+    public static readonly bool HistoryCleanupSnapshots = false;
+    /// <summary>
     ///     Опрос BNSF Rail Central раз в 30 минут (V1 BnsfRailwayJob). Выключено: флаг BNSFRailwayFlag V1 хранился в системных
     ///     настройках, у трёх компаний с логином BnsfLastDone старше 30 дней (проверено 2026-11-13) </summary>
     public const bool BnsfRefreshEnabled = false;

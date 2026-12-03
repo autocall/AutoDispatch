@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls.Primitives;
+using System.Windows.Navigation;
 using AutoCall.Common;
 using AutoCall.Logic.Enums;
 using AutoCall.Logic.Settings;
@@ -153,6 +155,17 @@ namespace AutoCall.WPF.Dialogs {
             var dialog = new ForgotPasswordDialog(_loginService);
             dialog.Model = new ForgotPasswordViewModel() { Email = Model.UserName };
             dialog.ShowDialog();
+        }
+
+        /// <summary>
+        ///     Ссылка на загрузку AutoCall — в браузере (как AutoCall V3) </summary>
+        private void OnLinkNavigate(object sender, RequestNavigateEventArgs e) {
+            try {
+                Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+            } catch (Exception exception) {
+                MessageBoxEx.Error(this, exception.GetBaseException().Message);
+            }
+            e.Handled = true;
         }
 
         #endregion [ Private Methods ]

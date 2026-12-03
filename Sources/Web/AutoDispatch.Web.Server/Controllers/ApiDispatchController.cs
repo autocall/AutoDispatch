@@ -56,7 +56,7 @@ public class ApiDispatchController : ApiBaseController {
 
     /// <summary>
     ///     Метрики: время и исход каждого запроса (ошибка — кроме InfoException); дольше DispatchSlowRequest — warning с именем метода;
-    ///     успешный изменяющий запрос — пользователь в ActiveUsers </summary>
+    ///     успешный изменяющий запрос — пользователь в ActiveUsers и запуск App в ActiveSessions </summary>
     private async Task<EventResponse> InvokeAsync(EventRequest wrapper) {
         var stopwatch = Stopwatch.StartNew();
         var failed = false;
@@ -77,7 +77,7 @@ public class ApiDispatchController : ApiBaseController {
             Host.DispatchCompanyId = await Service.GetCompanyIdByUserIdAsync(userId);
             var data = await handler.Invoke(Service, wrapper.Data);
             if (handler.IsChange) {
-                _metrics.AddUser(MetricTypeEnum.ActiveUsers, userId, true);
+                _metrics.AddUserSession(MetricTypeEnum.ActiveUsers, MetricTypeEnum.ActiveSessions, userId, GetAppSession());
             }
             return new EventResponse { Status = ResponseStatus.Success, Data = data };
         } catch (Exception e) {
@@ -100,8 +100,9 @@ public class ApiDispatchController : ApiBaseController {
 
     private async Task<EventResponse> WaitEventsAsync(EventRequest wrapper) {
         var userId = GetUserId();
+        var session = GetAppSession();
         int lastEventId = 0;
-        var cts = _polls.Begin(userId, HttpContext.RequestAborted);
+        var cts = _polls.Begin(userId, session, HttpContext.RequestAborted);
         try {
             if (wrapper?.Data is EventNotificationRequestData data == false || data.UserId != userId) {
                 throw new AccessDeniedException();
@@ -111,13 +112,13 @@ public class ApiDispatchController : ApiBaseController {
             lastEventId = responseData.Events.Any() ? responseData.Events.Max(r => r.EventId) : lastEventId;
             return new EventResponse { Status = ResponseStatus.Success, Data = responseData, EventId = lastEventId };
         } catch (Exception e) {
-            // отмена новым запросом того же пользователя — штатно, как в V1 (Failed без записи в лог)
+            // отмена новым запросом того же запуска App — штатно, как в V1 (Failed без записи в лог)
             if (e is OperationCanceledException == false) {
                 _l.e($"Response: UserId {userId}", e);
             }
             return new EventResponse { Status = ResponseStatus.Failed, ErrorMessage = e.GetBaseException().Message, EventId = lastEventId };
         } finally {
-            _polls.End(userId, cts);
+            _polls.End(userId, session, cts);
         }
     }
 

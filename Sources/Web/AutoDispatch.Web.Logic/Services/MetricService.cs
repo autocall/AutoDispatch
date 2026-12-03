@@ -19,8 +19,8 @@ public class MetricService : BaseService {
 
     public MetricService(ServicesHost host) : base(host) { }
 
-    public void AddClientReport(Guid userId, ClientMetricsDto dto) {
-        Collector.AddClientReport(userId, dto);
+    public void AddClientReport(Guid userId, string session, ClientMetricsDto dto) {
+        Collector.AddClientReport(userId, session, dto);
     }
 
     /// <summary>
@@ -38,7 +38,7 @@ public class MetricService : BaseService {
     }
 
     /// <summary>
-    ///     Память процесса (МБ), занято на разделе с документами (МБ), пользователи в long-polling </summary>
+    ///     Память процесса (МБ), занято на разделе с документами (МБ), запуски App в long-polling </summary>
     public void MeasureServer() {
         Collector.Add(MetricTypeEnum.WebMemory, MemoryMb());
         Collector.Add(MetricTypeEnum.DispatchPollUsers, Host.ServiceProvider.GetRequiredService<DispatchPollRegistry>().Count);

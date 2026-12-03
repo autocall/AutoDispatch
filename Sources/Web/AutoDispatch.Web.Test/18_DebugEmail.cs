@@ -3,9 +3,14 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
 using AutoDispatch.Web.Common;
+using AutoDispatch.Web.Logic;
 using AutoDispatch.Web.Logic.Email;
+using AutoDispatch.Web.Logic.Monitoring;
+using AutoDispatch.Web.Logic.WebServices;
+using AutoDispatch.Web.Logic.WebServices.CarrierView;
 
 namespace AutoDispatch.Web.Test;
 
@@ -75,6 +80,29 @@ public class DebugEmail_Test {
         Assert.Equal(new[] { AppSettings.DebugEmailRecipient }, recipients);
         Assert.Equal("[DEBUG to: carrier@example.com, cc@example.com, bcc@example.com] Setup Packet", subject);
         Assert.DoesNotContain("example.com", Regex.Match(headers, "^(To|Cc): (.*)$", RegexOptions.Multiline).Value);
+    }
+
+    /// <summary>
+    ///     В Debug SMS (Bandwidth) и запись в CarrierView не отправляются: локальная БД — копия боевой с настоящими телефонами
+    ///     и токенами. Чтение CarrierView не блокируется — здесь не проверяется, нужен бы настоящий токен </summary>
+    [Fact]
+    public async Task Test02_SmsAndCarrierViewWritesNotSent() {
+        var services = new ServiceCollection();
+        services.AddSingleton<MetricCollector>();
+        await using var provider = services.BuildServiceProvider();
+        var host = new ServicesHost(null, null, provider);
+
+        var sms = await new SmsWebService(host).SendSmsAsync("(203) 500-0000", "(203) 500-6917", "test");
+        _output.WriteLine(sms.ErrorMessage);
+        Assert.False(sms.Success);
+        Assert.Equal("Debug: SMS to (203) 500-6917 is not sent", sms.ErrorMessage);
+
+        var carrierView = new CarrierViewWebService(host);
+        var create = await carrierView.CreateLoadAsync("token", new CreateLoadRequest { load_id = "1" });
+        var disable = await carrierView.DeleteLoadAsync("token", new DeleteLoadRequest { Id = 1 });
+        _output.WriteLine($"{create.ErrorMessage}; {disable.ErrorMessage}");
+        Assert.Equal("Debug: CarrierView POST /api/loads is not sent", create.ErrorMessage);
+        Assert.Equal("Debug: CarrierView PATCH /api/loads/1/disable is not sent", disable.ErrorMessage);
     }
 }
 #endif

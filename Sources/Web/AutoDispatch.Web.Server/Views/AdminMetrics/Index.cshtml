@@ -162,9 +162,10 @@
                     <td title="Web host CPU (metric_cpu.sh runs on the web host, as in V3). Average, colored by peak: @Model.StepsHint(MetricTypeEnum.DbCpu, e => e.ToString(), "%")">DB CPU</td>
                     *@
                     <td title="Brokersnapshot geocoding and routes (company lookups — Companies in external services). Average latency in seconds, colored by peak: @Model.StepsHint(MetricTypeEnum.GeoLatency, e => Model.Seconds(e), "s") · calls">Geocoding<br /><span class="font-normal">latency, s · calls</span></td>
-                    <td class="border-l" title="App open (peak)">Online</td>
-                    <td title="Users who saved, deleted or sent something in App (peak)">Active</td>
-                    <td class="border-l" title="App users waiting for events (long-polling), average">Polling</td>
+                    @* логины · запуски App: один логин бывает открыт на нескольких ПК (решено 2026-12-03); раньше запуски не считались — только логины *@
+                    <td class="border-l" title="App open (peak): logins · running App instances (one login can be open on several PCs)">Online<br /><span class="font-normal">logins · App</span></td>
+                    <td title="Saved, deleted or sent something in App (peak): logins · running App instances">Active<br /><span class="font-normal">logins · App</span></td>
+                    <td class="border-l" title="Running App instances waiting for events (long-polling), average">Polling<br /><span class="font-normal">App</span></td>
                     <td title="Api/Dispatch/Request: average latency in seconds, colored by peak: @Model.StepsHint(MetricTypeEnum.DispatchRequestLatency, e => Model.Seconds(e), "s") · calls · errors · slow (over @AppSettings.DispatchSlowRequest.TotalSeconds s)">Request<br /><span class="font-normal">latency, s · calls</span></td>
                     <td title="Loads that received a CarrierView driver position (peak). Empty for hours while loads are on tracking — the CarrierView webhook is not coming">Tracking</td>
                     @foreach (var external in externals) {
@@ -196,8 +197,14 @@
                         *@
                         @* цвет — только по задержке (максимум за период); ошибки — отдельно, плашкой у числа *@
                         @Call(row, MetricTypeEnum.GeoLatency, MetricTypeEnum.GeoCounter, MetricTypeEnum.GeoErrorCounter, "")
-                        <td class="border-l @Model.ActiveClass(Get(values, MetricTypeEnum.OnlineUsers))">@Number(Get(values, MetricTypeEnum.OnlineUsers))</td>
-                        <td class="@Model.ActiveClass(Get(values, MetricTypeEnum.ActiveUsers))">@Number(Get(values, MetricTypeEnum.ActiveUsers))</td>
+                        <td class="border-l whitespace-nowrap @Model.ActiveClass(Get(values, MetricTypeEnum.OnlineUsers))">
+                            @Number(Get(values, MetricTypeEnum.OnlineUsers))
+                            @if (Get(values, MetricTypeEnum.OnlineSessions) is { } onlineApps) { <span class="opacity-60">· @Number(onlineApps)</span> }
+                        </td>
+                        <td class="whitespace-nowrap @Model.ActiveClass(Get(values, MetricTypeEnum.ActiveUsers))">
+                            @Number(Get(values, MetricTypeEnum.ActiveUsers))
+                            @if (Get(values, MetricTypeEnum.ActiveSessions) is { } activeApps) { <span class="opacity-60">· @Number(activeApps)</span> }
+                        </td>
                         <td class="border-l">@Number(Get(values, MetricTypeEnum.DispatchPollUsers))</td>
                         @* медленные запросы — жёлтой плашкой после ошибок *@
                         <td class="whitespace-nowrap @Model.StepClass(row, MetricTypeEnum.DispatchRequestLatency)">
