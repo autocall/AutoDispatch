@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using AutoDispatch.Web.Common;
@@ -27,7 +28,7 @@ public class SmsWebService : BaseWebService {
         if (IsBlockedInDebug($"SMS from {fromPhone} to {toPhone}: {message}")) {
             return ApiResult<string>.Failed(System.Net.HttpStatusCode.ServiceUnavailable, $"Debug: SMS to {toPhone} is not sent");
         }
-        if (AppSettings.BandwidthUrl == null || AppSettings.BandwidthUser == null) {
+        if (AppSettings.BandwidthUrl == null || AppSettings.BandwidthClientId == null) {
             _l.w($"SMS to {toPhone} is not sent: Bandwidth is not configured");
             return ApiResult<string>.Failed(System.Net.HttpStatusCode.ServiceUnavailable, "Bandwidth is not configured");
         }
@@ -40,8 +41,7 @@ public class SmsWebService : BaseWebService {
     private static async Task<ApiResult<string>> SendCoreAsync(string fromPhone, string toPhone, string message) {
         try {
             using var request = new HttpRequestMessage(HttpMethod.Post, AppSettings.BandwidthUrl);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
-                Convert.ToBase64String(Encoding.ASCII.GetBytes($"{AppSettings.BandwidthUser}:{AppSettings.BandwidthPassword}")));
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await GetTokenAsync());
             var data = DispatchJson.Serialize(new {
                 from = DispatchStringExtension.ToLocalPhone(fromPhone),
                 to = DispatchStringExtension.ToLocalPhone(toPhone),
@@ -65,5 +65,30 @@ public class SmsWebService : BaseWebService {
             _l.e($"Bandwidth to {toPhone} failed", e);
             return ApiResult<string>.Failed(e);
         }
+    }
+
+    private const string TokenUrl = "https://api.bandwidth.com/api/v1/oauth2/token";
+    // токен живёт час и общий на процесс; два одновременных запроса токена безвредны
+    private static string _token;
+    private static DateTime _tokenExpires;
+
+    private static async Task<string> GetTokenAsync() {
+        if (DateTime.UtcNow < _tokenExpires) {
+            return _token;
+        }
+        using var request = new HttpRequestMessage(HttpMethod.Post, TokenUrl);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(
+            Encoding.ASCII.GetBytes($"{AppSettings.BandwidthClientId}:{AppSettings.BandwidthClientSecret}")));
+        request.Content = new StringContent("grant_type=client_credentials", Encoding.UTF8, "application/x-www-form-urlencoded");
+        using var response = await Http.SendAsync(request);
+        var json = await response.Content.ReadAsStringAsync();
+        if (response.IsSuccessStatusCode == false) {
+            throw new InvalidOperationException($"Bandwidth token [{(int)response.StatusCode}]: {json.Truncate(200)}");
+        }
+        var token = JObject.Parse(json);
+        _token = token.Value<string>("access_token");
+        // минута запаса до истечения
+        _tokenExpires = DateTime.UtcNow.AddSeconds(token.Value<int>("expires_in") - 60);
+        return _token;
     }
 }

@@ -43,11 +43,12 @@ public partial class AppSettings {
     public static string MetricToken { get; private set; }
 
     /// <summary>
-    ///     Bandwidth — SMS складу и водителям (V1 Bandwidth*), Voxbone в V1 помечен как не работающий и не переносится </summary>
+    ///     Bandwidth — SMS складу и водителям (V1 Bandwidth*), Voxbone в V1 помечен как не работающий и не переносится.
+    ///     ClientId и ClientSecret — OAuth 2.0 Client Credentials: Bandwidth App → Account → API Credentials </summary>
     public static string BandwidthApplicationId { get; private set; }
     public static string BandwidthUrl { get; private set; }
-    public static string BandwidthUser { get; private set; }
-    public static string BandwidthPassword { get; private set; }
+    public static string BandwidthClientId { get; private set; }
+    public static string BandwidthClientSecret { get; private set; }
 
     /// <summary>
     ///     OpenAI — разбор PDF rate confirmation в груз (V1 OPENAI_API_KEY) </summary>
@@ -104,8 +105,8 @@ public partial class AppSettings {
         MetricToken = Read("Metric:Token");
         BandwidthApplicationId = Read("Sms:Bandwidth:ApplicationId");
         BandwidthUrl = Read("Sms:Bandwidth:Url");
-        BandwidthUser = Read("Sms:Bandwidth:User");
-        BandwidthPassword = Read("Sms:Bandwidth:Password");
+        BandwidthClientId = Read("Sms:Bandwidth:ClientId");
+        BandwidthClientSecret = Read("Sms:Bandwidth:ClientSecret");
         OpenAiApiKey = Read("OpenAI:ApiKey");
         KeeppinginApiKey = Read("Keeppingin:ApiKey");
         GoogleMapApiKey = Read("GoogleMap:Api");
