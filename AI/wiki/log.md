@@ -1066,3 +1066,61 @@ App `LoginDialog` и сайт `Account/LogIn`: под полями — «Using A
 про AutoCall, ошибок после старта нет (у App — `Connection lost: 502` на время перезапуска). Тег образа — тот же `6487a99`, что у прошлой выкладки
 (изменения не закоммичены): прежний образ откатом по тегу не поднять. App: `publish-autodispatch-app.ps1`, 1.0.0.1, `minimumRequiredVersion` 1.0.0.1.
 Вошло: [[bugs]] B1, B3, B6, метрики «логины · App», подсказка на входе, Debug без SMS и записи в CarrierView, сигнал «AutoDispatch.ShowMe».
+
+## [2026-12-03] query | Confirmation: «Load … was not found» — сканер ссылок Microsoft
+`Load 'fabcbd8e-823a-7fd3-cf9d-78611bda8ec7' was not found` (14:28:16 UTC) — не потерянный груз: Guid подменён из груза #56373 через 10 с после
+отправки письма, запрос с IP Microsoft (nginx access.log), получатель подписал по правильной ссылке. Записано в [[bugs]] «Наблюдения».
+
+## [2026-12-03] query | App: NRE в Send SMS и «row.DataContext == null»
+Заведён [[bugs]] B7: `DispatchHelper.GetMessage` — `.ToUpper()` у пустого адреса/получателя, «App Error» при SMS по доставке у
+szymon@ddmlogistics.com (код V1, решение не принято). `row.DataContext == null #err` у info@agkexpress.com — проверка V1 при правом клике,
+не падение, в «Наблюдения». Статусы B1 и B6 — опубликованы 2026-12-03.
+
+## [2026-12-03] decision | B7, B8: решения пользователя
+[[bugs]] B7 — вариант 1: окно Send SMS открывать с пустым полем. `row.DataContext == null #err` вынесено из «Наблюдений» в B8 — понизить
+Fatal до Error, раз App не падает. Оба — со следующей доработкой App, код не менялся.
+
+## [2026-12-03] query | логи за 2026-12-03: сводка; B9 — подпись confirmation затирается сохранением из App
+За сутки (UTC): Error 685, Fatal 1, Warning 51. 87% ошибок — сбой Brokersnapshot 00:00–03:35 (уже в «Наблюдениях»). B1 после выкладки в 10:56
+проверен: циклов отмены нет, остались 2 записи на обрывах сети у старых сессий App 1.0.0.0. B6 — 8 нормальных выходов, `Environment.Exit` нет.
+B2, B4, B5 не повторялись. B3 — первый прогон после выкладки 2026-12-04 около 07:00 UTC. Новый [[bugs]] B9: `Load … is not confirmed` на Download
+груза 56387 через 33 с после подписи — `SaveLoad` из App со старой копией вернул `ConfirmedDate`/`ConfirmedFile` в NULL (код как в V1). С 2026-12-02
+потеряно 7 подписей из 85 (6 грузов lukasz@gta-network.com); решение не принято. Медленная загрузка повторилась на DESKTOP-PA51SUV (`LoadLoads`
+63–122 с, 4 запуска) — в «Наблюдениях»; посмотреть nginx `access.log` не удалось (ssh не разрешён в этой сессии).
+
+## [2026-12-04] query | B10: медленный старт App — ответы API без сжатия
+По nginx `access.log` за 2026-12-03: на запуск App у lukasz@gta-network.com — `ActualCompany` 3,7 МБ, `LoadDatCompanies` 8,9 МБ, `LoadLoads` ~21,6 МБ;
+у agkexpress `LoadLoads` 33 МБ. ПК DESKTOP-PA51SUV (46.173.100.37) получает ~200–230 КБ/с — отсюда 63–122 с. В nginx `gzip_types` закомментирован
+(JSON не сжимается), App не шлёт `Accept-Encoding`; в V1 и V3 так же. Заведён [[bugs]] B10, решение не принято. Медленная загрузка из «Наблюдений»
+перенесена в B10.
+
+## [2026-12-04] query | что исправлено сегодня; B3 проверен; варианты B10; коммит SMS 03be696
+Сегодня в коде один коммит — 03be696 (2026-12-04 06:34 UTC): `SmsWebService` — Bandwidth через OAuth 2.0 Client Credentials (токен
+`api.bandwidth.com/api/v1/oauth2/token`, кэш на час), секреты `Sms:Bandwidth:ClientId`/`ClientSecret` вместо `User`/`Password`. Локальный `master` =
+03be696, на `origin` не отправлен (ahead 1); сервер сегодня не перезапускался — на проде старая версия. Перед выкладкой — новые ключи
+в `appsettings.Production.json` на хосте; записано в [[deploy]] «Секреты». [[bugs]] B3: первый прогон после выкладки в 07:01 UTC — `Successed`,
+удалено 0, 1 мин 19 с — проверено. B10: варианты дополнены — файл сайта nginx (общий `nginx.conf` не трогать), обе половины нужны вместе, App можно
+выпустить с B7 и B8, вариант сжатия в `Program.cs`. Лог за 2026-12-04 до 09:20 UTC — ошибок нет, обрывы сети у старой сессии lukasz — в «Наблюдениях».
+
+## [2026-12-04] fix | B7 окно Send SMS при пустом адресе, B8 Fatal → Error
+По решениям 2026-12-03. [[bugs]] B7 (App Error при Send SMS, если в грузе пустой адрес или получатель): `DispatchHelper.GetMessage` —
+`?.ToUpper()` у `ShipperCompany`, `OriginAddress`, `OriginCity`, `ReceiverCompany`, `DestinationAddress`, `DestinationCity` во всех четырёх
+шаблонах (12 вызовов); окно открывается, пустое поле — пустая строка в тексте SMS. B8 (Fatal `row.DataContext == null` при правом клике по строке
+доски): `DispatchBoardBase` — `_l.f` → `_l.e` только у этой проверки. Сборка `AutoDispatch.sln` (MSBuild VS 18) — 0 ошибок. В UI не проверено,
+App не опубликован — уйдёт со следующей публикацией.
+
+## [2026-12-04] deploy | App 1.0.0.2; сервер не выложен — ошибка в конфиге на хосте
+App: `publish-autodispatch-app.ps1`, 1.0.0.2, `minimumRequiredVersion` 1.0.0.2 (обязательное обновление); на `/Download/AutoDispatch.application` —
+1.0.0.2. Вошло: [[bugs]] B7 (окно Send SMS при пустом адресе или получателе), B8 (Fatal `row.DataContext == null` → Error). Изменения App не закоммичены.
+Сервер (к выкладке — только коммит 03be696, SMS через OAuth Bandwidth) собран в Release, 0 ошибок, но **не выложен**: в
+`/home/autodispatch/config/appsettings.Production.json` на хосте (правился 2026-12-04 06:42 UTC — добавлены `ClientId`/`ClientSecret`) в строке 39
+после `"Password": "…"` нет запятой перед `"ClientId"`. .NET такой JSON не читает (комментарии и висячие запятые допускает, пропуск запятой — нет),
+перезапуск контейнера оставил бы сайт лежать. Работающий контейнер `autodispatch.web:6487a99` читал файл при старте 2026-12-03 — сейчас не затронут.
+Правка файла на хосте заблокирована правилами доступа сессии — ждёт пользователя. Проверка после правки — разбор JSON с пропуском `//`-строк.
+
+## [2026-12-04] deploy | сервер 03be696 — SMS через OAuth Bandwidth
+Пользователь поставил запятую в строке 39 `appsettings.Production.json` на хосте (09:43 UTC); разбор как в .NET — JSON OK, ключи `Sms:Bandwidth:ClientId`
+и `ClientSecret` заполнены (`User`/`Password` остались, сервер их не читает). Токен Bandwidth по новым ключам с хоста — HTTP 200, `expires_in` 3600
+(SMS не отправлялась). `publish-autodispatch-web.ps1`: контейнер `autodispatch.web:03be696` перезапущен 09:46 UTC; `/Test` (version 03be696),
+`/Health`, `/Account/LogIn`, `/Download/AutoDispatch.application` — 200; после старта в логе только `Connection lost: 502` у одной сессии App на время
+перезапуска. Откат — образ `autodispatch.web:6487a99`. Реальная отправка SMS после выкладки не проверена — первая SMS из App покажет.

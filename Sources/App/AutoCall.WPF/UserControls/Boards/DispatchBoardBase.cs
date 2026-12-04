@@ -971,7 +971,8 @@ namespace AutoCall.WPF.UserControls.Boards {
             var dataGrid = ((GridViewRowItem)sender).GridViewDataControl;
 
             if (row.DataContext == null) {
-                _l.f("row.DataContext == null #err");
+                // B8: App от этого не падает — Error, а не Fatal (в V1 Fatal)
+                _l.e("row.DataContext == null #err");
                 return;
             }
             if (SelectedItemsModel.SelectedPatterns == null) {

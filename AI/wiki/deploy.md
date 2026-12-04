@@ -73,7 +73,8 @@ nginx + Let's Encrypt на хосте, секреты только в `appsettin
 ## Секреты `appsettings.Production.json`
 
 `ConnectionStrings: Default, Log`; `Secrets: Jwt:PrivateKey, System:Password/AllowedIps, Mailgun, GoogleMap (Api + JsKey),
-Map:Key, Metric:Token` — как в V3; dispatch-специфичные: `CarrierView`, `Sms` (Voxbone, Bandwidth), `OpenAI`, `SaferFmcsa`,
+Map:Key, Metric:Token` — как в V3; dispatch-специфичные: `CarrierView`, `Sms` (Voxbone, Bandwidth — `Sms:Bandwidth:ApplicationId, Url, ClientId, ClientSecret`; с 2026-12-04,
+коммит 03be696, вход OAuth 2.0 Client Credentials вместо `User`/`Password`; без `ClientId` SMS не уходят — warning «Bandwidth is not configured»), `OpenAI`, `SaferFmcsa`,
 `Bnsf`, `DatRate`, `Keeppingin`, `Vodia` (FTP CDR для Call Report, как AutoCall V3 — без него Release не стартует), `GmailSmtp` (если письма компаний идут через Gmail, а не Mailgun — **уточнить**),
 `SetupPacketVersion`, `FilesPath: /files` (подкаталоги `_recycle`, `_temp`, `_fonts` — последний для `wingding.ttf`, которого нет в репозитории, см. [[plan]] «Шрифты в репозитории»). `AllowedHosts` = `dispatch.myautocall.net`.
 

@@ -9,8 +9,10 @@
 
 ## B1. Long-polling: общий логин на нескольких ПК — «A task was canceled»
 
-- **Статус:** исправлено в коде 2026-12-03 (вариант 1), сервер не опубликован. 2026-12-02 было решено оставить как в V1; пересмотрено
-  2026-12-03 из-за объёма шума в логе.
+- **Статус:** исправлено 2026-12-03 (вариант 1), сервер опубликован 2026-12-03 10:56 UTC. 2026-12-02 было решено оставить как в V1; пересмотрено
+  2026-12-03 из-за объёма шума в логе. **Проверено по логу за 2026-12-03:** до выкладки — 63 записи (сессии lukasz@gta-network.com 715c26 и 0c4795),
+  после 10:56 UTC циклов отмены нет. Остались 2 одиночные записи (13:42 и 20:35 UTC), обе у сессий lukasz со старым App 1.0.0.0, запущенных
+  2026-12-02, и обе в момент обрыва сети: рядом `Connection lost: No such host is known` / `An error occurred while sending the request`. Это не B1.
 - **Замечено:** 2026-12-02, `/Admin/Logs`.
 - **Пользователи:**
 
@@ -70,6 +72,9 @@
 ## B3. history-cleanup: ошибка восстановления CommandTimeout скрывает настоящую ошибку
 
 - **Статус:** исправлено 2026-12-03, удаление снимков выключено до решения (`AppSettings.HistoryCleanupSnapshots`) — см. «Решение».
+  **Проверено на проде 2026-12-04:** первый прогон после выкладки в 07:01 UTC — `HistoryCleanupService.DoAsync Successed: deleted Event 0,
+  HistoryLocationLoad 0, HistoryObject 0; last 24 h — Event +4308, HistoryObject +2636; total — Event 10547091, HistoryObject 3957368`, ошибок нет.
+  Удалено 0 — как и ожидалось (подсчёт ниже). Прогон занял 1 мин 19 с (warning `history-cleanup iteration took 1m 19s`).
 - **Замечено:** 2026-12-02 07:03 UTC — `history-cleanup iteration failed after 3m 11s`; повтор 2026-12-03 07:02 UTC (`after 2m 44s`) — очистка
   не прошла ни разу с запуска (`HistoryCleanupService.DoAsync Successed` в логе нет).
 - **Пользователи:** нет (фоновая задача).
@@ -134,7 +139,8 @@
 
 ## B6. App: «App Error» при закрытии — Close() внутри Closing
 
-- **Статус:** исправлено в коде 2026-12-03, App не опубликован.
+- **Статус:** исправлено 2026-12-03, App 1.0.0.1 опубликован 2026-12-03. По логу за 2026-12-03 — 8 выходов `exited: closed`, ни одного
+  `Environment.Exit` или `while a Window is closing`.
 - **Замечено:** 2026-12-02 19:52 и 19:54 UTC (`Unhandled Exception`); из 12 выходов App с запуска 10 обычных (`exited: closed`), 2 — эти.
 - **Пользователи:**
 
@@ -159,6 +165,126 @@
   повторный крестик, пока идёт сохранение, только отменяет закрытие (иначе отложенный `Close()` второго вызова закрыл бы окно до конца
   записи настроек первым). Сборка MSBuild прошла; в UI не проверено — проверить закрытием App без изменения колонок после публикации.
 
+## B7. App: «App Error» при Send SMS — пустой адрес или получатель в грузе
+
+- **Статус:** исправлено 2026-12-04, опубликовано в App 1.0.0.2 (`minimumRequiredVersion` 1.0.0.2) 2026-12-04.
+- **Замечено:** 2026-12-03 16:22:18 UTC, один раз.
+- **Пользователи:**
+
+  | Пользователь | ПК (сессия) | Время UTC |
+  |---|---|---|
+  | szymon@ddmlogistics.com (DDM, `DF578A7C-…`) | C:\Users\darek (29e5ff), App 1.0.0.1, Windows NT 10.0.19045 | 2026-12-03 16:22:18 |
+
+- **Симптом в логах:** `Unhandled Exception … NullReferenceException at AutoDispatch.Logic.Helpers.DispatchHelper.GetMessage at
+  AutoCall.WPF.Dialogs.Dispatch.SendSmsDialog..ctor at …EditContainerLoadControl.btnSendSmsDelivery_OnClick`.
+- **Что видит пользователь:** кнопка SMS по доставке в карточке груза — окно «App Error: Object reference not set to an instance of an object»,
+  диалог SMS не открывается; App продолжает работать (`OnDispatcherUnhandledException` — `e.Handled = true`). Отправить SMS по этому грузу
+  нельзя, пока не заполнены адрес и получатель.
+- **Причина:** `DispatchHelper.GetMessage` (`AutoDispatch.Logic.Contracts/Helpers/DispatchHelper.cs:172`) вызывает `.ToUpper()` у
+  `ReceiverCompany`, `DestinationAddress`, `DestinationCity` (доставка) и `ShipperCompany`, `OriginAddress`, `OriginCity` (погрузка) без проверки
+  на null. Код один в один как в V1 — ошибка была и там. Какой груз открыл szymon, по логу не определить (груз не сохранялся); у DDM
+  ~80 неудалённых грузов не в статусе Completed с пустым `DestinationAddress` или `ReceiverId`, в основном 2023 года.
+- **Варианты:** (1) **рекомендация** — `?.ToUpper()` у этих шести полей: диалог открывается, в тексте пустая строка вместо адреса, текст
+  можно поправить перед отправкой (поле редактируемое); правка в одном методе, нужна публикация App; (2) не открывать диалог, а писать
+  «Fill in the delivery address» — меняет поведение V1; (3) оставить.
+- **Решение:** вариант 1, 2026-12-03 — окно открывается, пустое поле даёт пустую строку в тексте SMS. Делается со следующей доработкой App.
+  **Сделано 2026-12-04:** в `DispatchHelper.GetMessage` — `?.ToUpper()` у этих шести полей во всех четырёх шаблонах (Broker и Carrier, погрузка и
+  доставка) — 12 вызовов. Сборка MSBuild прошла; в UI не проверено — после публикации открыть Send SMS у груза с пустым адресом доставки.
+
+## B8. App: `row.DataContext == null #err` с уровнем Fatal при правом клике по строке доски
+
+- **Статус:** исправлено 2026-12-04, опубликовано в App 1.0.0.2 (`minimumRequiredVersion` 1.0.0.2) 2026-12-04.
+- **Замечено:** 2026-12-03 16:50:44 UTC, один раз.
+- **Пользователи:** info@agkexpress.com (сессия 4fc08e).
+- **Симптом в логах:** `row.DataContext == null #err`, уровень Fatal, без Details.
+- **Что видит пользователь:** ничего — App не падает: проверка V1 в `DispatchBoardBase.gridRow_MouseRightButtonUp`
+  (`DispatchBoardBase.cs:973`) пишет запись и выходит, строка этим кликом не выделяется.
+- **Причина:** правый клик по строке таблицы грузов, у которой в этот момент нет данных (вероятно, строка пересоздаётся при обновлении
+  доски). Уровень Fatal и пометка `#err` — как в V1.
+- **Варианты:** (1) понизить до Error; (2) понизить до Warning; (3) оставить.
+- **Решение:** вариант 1, 2026-12-03 — пока Error, раз App от этого не падает (`_l.f` → `_l.e` только у этой проверки; соседние
+  `SelectedPatterns == null` и `SelectedLoads == null` не затронуты). Делается со следующей доработкой App.
+  **Сделано 2026-12-04:** `DispatchBoardBase.cs:975` — `_l.e`, с комментарием про B8. Сборка MSBuild прошла.
+
+## B9. Подпись confirmation затирается следующим сохранением груза из App
+
+- **Статус:** открыт.
+- **Замечено:** 2026-12-03 21:21:37 UTC — `Load '007fd074-…' is not confirmed` на `/Confirmation/Download/…` через 33 с после
+  `Confirmation signed: load 56387` того же груза. Поиск по логу с 2026-12-02 нашёл ещё 5 таких грузов.
+- **Пользователи:** все случаи — грузы lukasz@gta-network.com (номера 56xxx, письма от info@lastpointinc.com). Подписей за период — 85,
+  потеряно 7 (6 грузов). У других компаний потерь нет.
+
+  | Груз | Подписан (UTC) | Сохранение из App после подписи |
+  |---|---|---|
+  | 56352 | 2026-12-02 15:23:44 | через 196 с |
+  | 56358 | 2026-12-02 19:26:34, повторно 2026-12-03 14:36:51 | после второй подписи — через 51 с и 74 с |
+  | 56379 | 2026-12-03 15:51:12 | через 35 мин |
+  | 56384 | 2026-12-03 21:13:21 | через 13 с |
+  | 56387 | 2026-12-03 21:21:04 | через 25 с |
+  | 56388 | 2026-12-03 21:23:21 | через 31 с |
+
+  Запрос: в логе есть `Confirmation signed: load N (guid)`, а в `autodispatch.dbo.Load` у этого груза `ConfirmedDate IS NULL`.
+- **Симптом в логах:** ошибки нет. Видно только, если карриер нажмёт Download: `Load '…' is not confirmed`. В `HistoryObject` груза после подписи
+  есть снимок с непустым `GroupId`, то есть `SaveLoad`/`SaveLoads` из App (`ConfirmationSend` и `ConfirmedSend` пишут снимок без `GroupId`).
+- **Что видит пользователь:** карриер подписал и получил письмо с подписанным PDF (письмо уходит в момент подписи), но Download на странице
+  даёт Error. Повторное открытие ссылки снова показывает форму подписи — 56358 подписали дважды. Диспетчер в App отметки Confirmed не видит.
+  PDF лежит на диске (`/files/{loadId}/confirmation_…pdf`), но груз на него не ссылается. У 56352, 56358 и 56379 стёрта и дата отправки
+  (`EmailConfirmationSentDate` = NULL) — копия груза в App была старше самой отправки confirmation.
+- **Причина:** `DispatchService.SaveLoad`/`SaveLoads` (`DispatchService.Save.cs:184`) пишут груз из App целиком (`BaseSaveAsync` →
+  `LoadConverter.ToModel`, в т.ч. `ConfirmedDate`, `ConfirmedFile`, `EmailConfirmationSent*`) и не проверяют, менялся ли груз на сервере после
+  того, как App его получил. `ConfirmedSend` (подпись карриера) ставит эти поля на сервере. Если в App в это время груз открыт со старой
+  копией (вероятно, карточка груза, из которой только что отправили confirmation), следующее сохранение возвращает в поля NULL. В V1 —
+  так же: `Load_DtoToModel` копирует эти поля (`AutoCall.Logic.BLL/Converters/Dispatch/Load/Load_DtoToModel.cs:137`). Это не регрессия переноса.
+  Какая форма App сохранила груз, по логу не определить — успешные сохранения не логируются.
+- **Варианты:**
+  1. Сервер в `SaveLoad`/`SaveLoads` не затирает подпись: если в БД `ConfirmedDate` не NULL, а в пришедшем грузе NULL, оставлять значения
+     из БД. Исключение — законные сбросы из App: смена ставки (`EditLineHaulDialog`), удаление файла подписи (`EditContainerLoadControl`),
+     копия груза (`DispatchActions`). Серверу нужно их отличать: например, сброс принимать, только если изменились `LineHaul` или `ConfirmationFile`.
+     Это отступление от V1, нужен тест.
+  2. App: при событии об изменении груза обновлять в открытой карточке поля подписи и отправки confirmation. Правка App, менее надёжно:
+     сохранение может уйти раньше события.
+  3. Оставить как в V1.
+
+  Отдельно — восстановить 6 грузов: поля из снимка `HistoryObject` на момент подписи (у 56387 — Id 6597355), файл уже на диске. Это запись
+  в боевую БД, только по решению пользователя.
+- **Решение:** не принято.
+
+## B10. Медленный старт App: ответы API идут без сжатия (~34 МБ на запуск)
+
+- **Статус:** открыт.
+- **Замечено:** 2026-12-02 (одна медленная загрузка, тогда — в «Наблюдениях»), повтор 2026-12-03; причина найдена по nginx `access.log` 2026-12-04.
+- **Пользователи:**
+
+  | Пользователь | ПК (IP) | Запуски 2026-12-03 UTC | `LoadLoads` | `LoadDatCompanies` |
+  |---|---|---|---|---|
+  | lukasz@gta-network.com | DESKTOP-PA51SUV, user PC (46.173.100.37) | 12:44, 14:06, 14:12, 16:09 | 95,4 / 63,2 / 97,5 / 121,8 с | 45,9 / 21,5 / 48,3 / 47,8 с |
+
+  Остальные ПК lukasz — `LoadLoads` 5,6–28,8 с; у других компаний `Slow request LoadLoads` нет, хотя данные у них больше: у info@agkexpress.com
+  `LoadLoads` — 33 МБ. У трёх из четырёх сессий PA51SUV нет записи `exited` — App, похоже, закрывали или перезапускали, не дождавшись загрузки.
+- **Симптом в логах:** у App — `Slow request LoadLoads: N s, 0 bytes` и `Slow request LoadDatCompanies` (`0 bytes` — размер App не знает); на сервере
+  `Slow request` для этих запросов нет. В nginx `access.log` на запуск PA51SUV: `GET /Api/ActualCompany` 3 690 857 байт, `POST /Api/Dispatch/Request`
+  8 873 164 (`LoadDatCompanies`) и ~21 600 000 (`LoadLoads`) — около 34 МБ. Скорость у этого ПК ≈ 200–230 КБ/с (3,7 МБ ≈ 30 с); те же 3,7 МБ
+  другой ПК lukasz (93.170.129.241) получил за ~3 с.
+- **Что видит пользователь:** при запуске App 1,5–2 мин без доски грузов. На медленной сети `LoadLoads` упирается в таймаут 100 с (2026-12-02:
+  `LoadLoads: 100.3 s` и повтор запроса).
+- **Причина:** сжатия нет ни на одной стороне. В nginx хоста `gzip on`, но `gzip_types` закомментирован (`/etc/nginx/nginx.conf:54`) — сжимается
+  только `text/html`, JSON API — нет. App не просит сжатие: `AddHttpClient` в `App.xaml.cs` без `AutomaticDecompression`, заголовка
+  `Accept-Encoding` нет. В V1 App и в AutoCall V3 так же (`AutomaticDecompression` в коде клиента нет) — не регрессия переноса. Сеть ПК
+  PA51SUV медленная, но без сжатия App передаёт в несколько раз больше, чем нужно.
+- **Варианты:**
+  1. **Рекомендация** — включить gzip с обеих сторон. nginx: `gzip_types application/json` (и при желании `gzip_comp_level 5`) в блоке
+     `server` файла сайта `Deploy/nginx/dispatch.myautocall.net.conf`; общий `/etc/nginx/nginx.conf` не трогать — на хосте рядом Safer.
+     `gzip on` уже включён глобально. Старым App это не мешает: они не шлют `Accept-Encoding` и получают ответ как раньше, но и не ускоряются.
+     App: в `App.xaml.cs` у `AddHttpClient` — `ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression =
+     DecompressionMethods.GZip | DecompressionMethods.Deflate })`. Код сервера не меняется. JSON с `$type` обычно сжимается в 5–10 раз — это
+     оценка, проверить на реальном ответе (`curl --compressed -w '%{size_download}'`). Нужна публикация App — можно вместе с B7 и B8.
+     Половина без другой не работает: только nginx — текущие App сжатие не запрашивают; только App — nginx JSON не сжимает.
+     Отступление от V1/V3 — записать в [[plan]].
+  2. Сжатие в самом сервере: `AddResponseCompression` + `UseResponseCompression` в `Program.cs` вместо nginx, App — как в варианте 1.
+     Работает при любом nginx, но это правка кода сервера и отступление от V3 в `Program.cs`; сжатие в nginx проще и не нагружает приложение.
+  3. Оставить — проблема только у ПК с медленной сетью.
+- **Решение:** не принято.
+
 ## Наблюдения (не баги)
 
 - **2026-12-02 — неудачные входы пользователей AutoCall.** `SignIn failed` / `LogIn failed`: mike@madduckinc.com (4 + 1), mick@ljminternational.com,
@@ -180,5 +306,23 @@
   `LoadLoads: 100.3 s, 0 bytes` — 100 с = таймаут HttpClient, запрос не дошёл и повторился. На сервере `Slow request` для них нет — обработчик
   быстрый, время ушло на передачу ответа. У других ПК этого пользователя `LoadLoads` 10.2 с. Вероятно, медленная сеть на этом ПК; если повторится
   на нескольких ПК — смотреть размер ответа `LoadLoads`.
+  **2026-12-03 — повторилось на том же ПК, причина найдена — см. B10.**
 - **2026-12-02 12:31–12:33 — разрыв связи на 35 с у info@agkexpress.com (EUROZ).** `Metrics report failed` (connection reset) и
   `Connection lost` → `Connection restored after 35 s`; сервер в это время не перезапускался — сбой сети у клиента.
+- **2026-12-03 14:28:16 UTC — `Load 'fabcbd8e-823a-7fd3-cf9d-78611bda8ec7' was not found` на `/Confirmation/` — сканер ссылок Microsoft.**
+  Такого груза нет ни в `autodispatch`, ни в V1 `d_Load`; у всех 89 832 грузов Guid версии 4, у этого — 7. Guid получен из настоящего
+  груза #56373 `efabac5d-590f-4ec0-be6c-45388acf5db4` заменой символов: буквы a–f +1 по кругу, цифры +3 по модулю 10. Запрос пришёл
+  через 10 с после `ConfirmationSend` lukasz@gta-network.com на ryan.morgan@sultantrans.com (14:28:06), с 72.152.84.131 (ARIN: Microsoft):
+  одиночный GET без app.js/css. С 72.152.84.9 позже (14:49) скачан подписанный PDF, `HEAD` с 104.47.57/58.254 (Microsoft, почта) — 405.
+  Получатель открыл правильную ссылку в 14:28:58, подписал в 14:29:17 и скачал PDF — ничего не потеряно. По всей видимости, защита почты
+  получателя проверяет, отвечает ли сайт на подменённую ссылку. Правка не нужна; при повторах — та же картина: Guid не версии 4, IP Microsoft,
+  рядом `ConfirmationSend` того же груза. Проверка: `zgrep '<Guid>' /var/log/nginx/access.log*` на хосте.
+- **2026-12-03 — единичные записи, правка не нужна.** `GetTypedTimeZone` (11:00 UTC): keeppingin.com `TimeZone_Get` ответил 502, один раз
+  (webhook `/Dispatch/UpdateLocation`). `GeocodeAddress: … Violation of PRIMARY KEY 'PK_GeocodeAddress'` (14:02, warning): два запроса
+  одновременно сохраняли один адрес, второй не записался — адрес в кэше есть. `Load 12922 … DatCompanyId is NULL` на `/Confirmation/` (20:16):
+  открыта старая ссылка (груз июня 2026, подписан тогда же), у груза больше нет карриера — страница Error, как в V1. `SignIn failed: info@agkexpress.com`
+  (12:58) — со следующей попытки вход прошёл. `Metrics report was not accepted` (10:57) — у старой сессии App во время перезапуска сервера.
+- **2026-12-04 00:00–09:20 UTC — ошибок нет.** Только warning: 41 у одной сессии lukasz@gta-network.com — App 1.0.0.0, запущен 2026-12-02 19:03
+  (`C:\Users\accou`, сессия 0c4795), с тех пор не перезапускался: `Metrics report failed` 23 и `Connection lost: Response: The operation was
+  canceled` 18 с 01:31 до 08:29 — обрывы сети ПК, App переподключается. Ещё одна запись `Connection lost` у другой его сессии и warning
+  длительности history-cleanup (B3).

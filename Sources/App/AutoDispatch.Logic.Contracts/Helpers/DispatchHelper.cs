@@ -182,9 +182,9 @@ Check In As Driver From {company.LegalName}
 If they give you the seal don't put it on if they seal you don't brake the seal
 Ask For The Load To: {load.DestinationCity}
 Pickup: {load.Pickup}
-{load.ShipperCompany.ToUpper()}
-{load.OriginAddress.ToUpper()}
-{load.OriginCity.ToUpper()}
+{load.ShipperCompany?.ToUpper()}
+{load.OriginAddress?.ToUpper()}
+{load.OriginCity?.ToUpper()}
 PU # {load.PickupNumber}
 ".Trim();
                         case StopType.Delivery:
@@ -194,9 +194,9 @@ Check In As Driver From {company.LegalName}
 If they give you the seal don't put it on if they seal you don't brake the seal
 Origin: {load.OriginCity}
 Delivery: {load.Delivery}
-{load.ReceiverCompany.ToUpper()}
-{load.DestinationAddress.ToUpper()}
-{load.DestinationCity.ToUpper()}
+{load.ReceiverCompany?.ToUpper()}
+{load.DestinationAddress?.ToUpper()}
+{load.DestinationCity?.ToUpper()}
 Del # {load.DeliveryNumber}
 ".Trim();
                         default:
@@ -211,9 +211,9 @@ Make sure the Seal and Trailer Numbers match the Bill Of Lading!!!
 Check In As Driver From {company.LegalName}
 Ask For The Load To: {load.DestinationCity}
 Pickup: {load.Pickup}
-{load.ShipperCompany.ToUpper()}
-{load.OriginAddress.ToUpper()}
-{load.OriginCity.ToUpper()}
+{load.ShipperCompany?.ToUpper()}
+{load.OriginAddress?.ToUpper()}
+{load.OriginCity?.ToUpper()}
 PU # {load.PickupNumber}
 ".Trim();
                         case StopType.Delivery:
@@ -222,9 +222,9 @@ PU # {load.PickupNumber}
 Check In As Driver From {company.LegalName}
 Origin: {load.OriginCity}
 Delivery: {load.Delivery}
-{load.ReceiverCompany.ToUpper()}
-{load.DestinationAddress.ToUpper()}
-{load.DestinationCity.ToUpper()}
+{load.ReceiverCompany?.ToUpper()}
+{load.DestinationAddress?.ToUpper()}
+{load.DestinationCity?.ToUpper()}
 Del # {load.DeliveryNumber}
 ".Trim();
                         default:
