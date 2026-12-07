@@ -163,7 +163,8 @@ namespace AutoCall.WPF {
             services.AddHttpClient<EngineDataService>(client => {
                 client.BaseAddress = new Uri(Settings.WebUrl);
                 client.Timeout = TimeSpan.FromMinutes(10);
-            });
+            })
+            .ConfigurePrimaryHttpMessageHandler(CreateCompressedHandler);
             // Метрики и логи App — раз в 30 с, без повторов
             services.AddHttpClient<MetricsApi>(client => {
                 client.BaseAddress = new Uri(Settings.WebUrl);
@@ -245,7 +246,17 @@ namespace AutoCall.WPF {
                 client.DefaultRequestHeaders.UserAgent.Add(
                     new System.Net.Http.Headers.ProductInfoHeaderValue("AutoDispatch", VersionHelper.GetDisplayVersion()));
             })
+            .ConfigurePrimaryHttpMessageHandler(CreateCompressedHandler)
             .AddTransientHttpErrorPolicy(policy => policy.RetryAsync(2));
+        }
+
+        /// <summary>
+        ///     Accept-Encoding: gzip, deflate и распаковка ответа: nginx сайта сжимает JSON API (AI/wiki/bugs.md B10 — ~34 МБ на запуск
+        ///     без сжатия). Отступление от V1 и AutoCall V3 (AI/wiki/plan.md «Сжатие ответов API») </summary>
+        private static System.Net.Http.HttpMessageHandler CreateCompressedHandler() {
+            return new System.Net.Http.HttpClientHandler {
+                AutomaticDecompression = System.Net.DecompressionMethods.GZip | System.Net.DecompressionMethods.Deflate
+            };
         }
 
         /// <summary>

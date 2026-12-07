@@ -71,10 +71,12 @@
 
 ## B3. history-cleanup: ошибка восстановления CommandTimeout скрывает настоящую ошибку
 
-- **Статус:** исправлено 2026-12-03, удаление снимков выключено до решения (`AppSettings.HistoryCleanupSnapshots`) — см. «Решение».
+- **Статус:** исправлено 2026-12-03. Удаление снимков выключено (`AppSettings.HistoryCleanupSnapshots = false`) и **решено 2026-12-07 не
+  включать** — снимки не удаляются, как V1 фактически (см. «Решение»).
   **Проверено на проде 2026-12-04:** первый прогон после выкладки в 07:01 UTC — `HistoryCleanupService.DoAsync Successed: deleted Event 0,
   HistoryLocationLoad 0, HistoryObject 0; last 24 h — Event +4308, HistoryObject +2636; total — Event 10547091, HistoryObject 3957368`, ошибок нет.
   Удалено 0 — как и ожидалось (подсчёт ниже). Прогон занял 1 мин 19 с (warning `history-cleanup iteration took 1m 19s`).
+  2026-12-05 и 2026-12-06 в 07:01 — так же `Successed`, удалено 0, 1 мин 16–19 с.
 - **Замечено:** 2026-12-02 07:03 UTC — `history-cleanup iteration failed after 3m 11s`; повтор 2026-12-03 07:02 UTC (`after 2m 44s`) — очистка
   не прошла ни разу с запуска (`HistoryCleanupService.DoAsync Successed` в логе нет).
 - **Пользователи:** нет (фоновая задача).
@@ -106,7 +108,8 @@
   старый снимок активного груза, свежий и снимки `Yard` остаются, второй прогон подряд без ошибки; прогон ~15 с. На проде первый прогон
   удалит 0 снимков (подсчёт выше). Локально один прогон ждал памяти (`RESOURCE_SEMAPHORE`): на машине было свободно 1,4 ГБ из 32, SQLEXPRESS
   сжал память запросов до 15 МБ — среда, не код.
-  **Не решено — удалять ли снимки дальше:** в V1 удаление `d_HistoryObject` не срабатывало никогда — в `NOT IN (SELECT HistoryWarehouseId …)`
+  **Удалять ли снимки дальше — решено 2026-12-07 (пользователь: «чистку не делаем, оставляем как есть»): не удалять**, флаг остаётся `false`;
+  [[plan]] «Чистка снимков истории». Почему вопрос возник: в V1 удаление `d_HistoryObject` не срабатывало никогда — в `NOT IN (SELECT HistoryWarehouseId …)`
   не было `IS NOT NULL`, а NULL в колонке есть (на проде V1 6,54 млн снимков, есть не текущие снимки оплаченных грузов 2018 года). V3 условие
   поправил, и после выкладки очистка начнёт удалять то, что V1 фактически хранил: не текущие снимки старше 30 дней у оплаченных и удалённых
   грузов (история груза) и у водителей, траков, трейлеров, складов, компаний (Undo изменения, если прошлый снимок старше 30 дней). Варианты —
@@ -126,7 +129,7 @@
 
 ## B5. Ошибки ExceptionHandler без пользователя и сессии
 
-- **Статус:** открыт.
+- **Статус:** решено 2026-12-07, не сделано — в задаче доработки логирования ([[logging]] п. 3).
 - **Замечено:** 2026-12-02 при разборе B2.
 - **Пользователи:** все запросы, упавшие с 500 «Server error …» (`Api/Dispatch/Helpers/*`, страницы сайта и т.п.).
 - **Симптом в логах:** у записей `ExceptionHandler: error {номер}` пустые UserName и Session — не видно, у кого ошибка, и не собрать ленту
@@ -135,7 +138,7 @@
   после выхода из `using LogContext.PushProperty(...)` middleware — свойства UserName и Session уже сняты.
 - **Варианты:** в `ExceptionHandler` при записи ошибки добавлять UserName (claim Email) и Session (`RequestContextMiddleware.SessionOf`
   от `X-Request-Id`) через `LogContext`/`ForContext`.
-- **Решение:** не принято.
+- **Решение:** делать, 2026-12-07 (пользователь: «в лог писать пользователя и сессию, это тоже отнеси к задаче доработки логирования») — [[logging]] п. 3.
 
 ## B6. App: «App Error» при закрытии — Close() внутри Closing
 
@@ -208,7 +211,7 @@
 
 ## B9. Подпись confirmation затирается следующим сохранением груза из App
 
-- **Статус:** открыт.
+- **Статус:** открыт; сначала — логирование сбросов подписи ([[logging]] п. 2), исправление — по его результатам.
 - **Замечено:** 2026-12-03 21:21:37 UTC — `Load '007fd074-…' is not confirmed` на `/Confirmation/Download/…` через 33 с после
   `Confirmation signed: load 56387` того же груза. Поиск по логу с 2026-12-02 нашёл ещё 5 таких грузов.
 - **Пользователи:** все случаи — грузы lukasz@gta-network.com (номера 56xxx, письма от info@lastpointinc.com). Подписей за период — 85,
@@ -238,26 +241,37 @@
   Какая форма App сохранила груз, по логу не определить — успешные сохранения не логируются.
 - **Варианты:**
   1. Сервер в `SaveLoad`/`SaveLoads` не затирает подпись: если в БД `ConfirmedDate` не NULL, а в пришедшем грузе NULL, оставлять значения
-     из БД. Исключение — законные сбросы из App: смена ставки (`EditLineHaulDialog`), удаление файла подписи (`EditContainerLoadControl`),
-     копия груза (`DispatchActions`). Серверу нужно их отличать: например, сброс принимать, только если изменились `LineHaul` или `ConfirmationFile`.
-     Это отступление от V1, нужен тест.
-  2. App: при событии об изменении груза обновлять в открытой карточке поля подписи и отправки confirmation. Правка App, менее надёжно:
-     сохранение может уйти раньше события.
+     из БД. Исключение — законные сбросы из App (уточнено 2026-12-07, их пять): смена ставки (`EditLineHaulDialog`), удаление файла подписи
+     в карточке (`EditContainerLoadControl`), действие Delete Confirmation (`DispatchActions.DeleteConfirmationAction`), снятие карриера
+     (`DispatchActions.UnassignAction`: `DatCompanyId` → NULL, `Status` → None — случай 56392) и Undo (возврат прошлого снимка). Серверу нужно их
+     отличать по изменившимся полям (`LineHaul`, `ConfirmationFile`, `DatCompanyId`), но удаление файла подписи в карточке по полям не отличить
+     от старой копии — в обоих случаях приходит `ConfirmedFile` = NULL при прочих равных. Сложнее, чем казалось; отступление от V1, тест на каждый сброс.
+  2. App: при событии об изменении груза обновлять в открытой карточке поля подписи и отправки confirmation. Правка App; не поможет, если
+     сохранение уйдёт раньше события (события приходят за секунды, задержки в найденных случаях — от 13 с) или старая копия живёт не в
+     карточке — какая форма сохраняет, по логу не видно.
   3. Оставить как в V1.
 
   Отдельно — восстановить 6 грузов: поля из снимка `HistoryObject` на момент подписи (у 56387 — Id 6597355), файл уже на диске. Это запись
   в боевую БД, только по решению пользователя.
-- **Решение:** не принято.
+- **Повторы:** 2026-12-04 10:00 – 2026-12-07 05:00 UTC — 34 подписи (все 2026-12-04), потерь нет. У 56392 (подписан 2026-12-04 13:29) подписи
+  сейчас нет, но это не B9: снимки после подписи её хранят до 18:00:51, а в 18:00:58 из App груз снят с карриера — `Status` 17 → 0,
+  `DatCompanyId`, `ConfirmationFile`, `ConfirmedDate`, `EmailConfirmationSentDate` пусты — законный сброс. Проверка: `DECOMPRESS(HistoryObject.Data)`
+  как `nvarchar` — JSON груза.
+- **Решение:** 2026-12-07 (пользователь) — сначала логировать каждый сброс подписи и разобрать результаты: старая копия или законное действие,
+  из какого окна. Задача — [[logging]] п. 2 (вместе с лентой действий пользователей, п. 1), делается в ближайшее время. Вариант исправления (1, 2
+  или 3) — после разбора. Восстановление 6 грузов — не решено.
 
 ## B10. Медленный старт App: ответы API идут без сжатия (~34 МБ на запуск)
 
-- **Статус:** открыт.
+- **Статус:** сделано и выложено 2026-12-07 (nginx на хосте + App 1.0.0.3); ждёт проверки на реальных запусках App.
 - **Замечено:** 2026-12-02 (одна медленная загрузка, тогда — в «Наблюдениях»), повтор 2026-12-03; причина найдена по nginx `access.log` 2026-12-04.
 - **Пользователи:**
 
   | Пользователь | ПК (IP) | Запуски 2026-12-03 UTC | `LoadLoads` | `LoadDatCompanies` |
   |---|---|---|---|---|
   | lukasz@gta-network.com | DESKTOP-PA51SUV, user PC (46.173.100.37) | 12:44, 14:06, 14:12, 16:09 | 95,4 / 63,2 / 97,5 / 121,8 с | 45,9 / 21,5 / 48,3 / 47,8 с |
+  | lukasz@gta-network.com | DESKTOP-PA51SUV, user PC (46.173.100.37) | 2026-12-04 12:26 | 113,2 с | 45,4 с |
+  | lukasz@gta-network.com | PC, user PCCC, Windows 8.1 (91.215.27.1) | 2026-12-04 19:03 | 266,6 с (21,9 МБ, ≈ 82 КБ/с) | 41,9 с |
 
   Остальные ПК lukasz — `LoadLoads` 5,6–28,8 с; у других компаний `Slow request LoadLoads` нет, хотя данные у них больше: у info@agkexpress.com
   `LoadLoads` — 33 МБ. У трёх из четырёх сессий PA51SUV нет записи `exited` — App, похоже, закрывали или перезапускали, не дождавшись загрузки.
@@ -277,13 +291,82 @@
      `gzip on` уже включён глобально. Старым App это не мешает: они не шлют `Accept-Encoding` и получают ответ как раньше, но и не ускоряются.
      App: в `App.xaml.cs` у `AddHttpClient` — `ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AutomaticDecompression =
      DecompressionMethods.GZip | DecompressionMethods.Deflate })`. Код сервера не меняется. JSON с `$type` обычно сжимается в 5–10 раз — это
-     оценка, проверить на реальном ответе (`curl --compressed -w '%{size_download}'`). Нужна публикация App — можно вместе с B7 и B8.
+     оценка, проверить на реальном ответе (`curl --compressed -w '%{size_download}'`). Нужна публикация App (B7 и B8 ушли в 1.0.0.2 без неё).
      Половина без другой не работает: только nginx — текущие App сжатие не запрашивают; только App — nginx JSON не сжимает.
      Отступление от V1/V3 — записать в [[plan]].
   2. Сжатие в самом сервере: `AddResponseCompression` + `UseResponseCompression` в `Program.cs` вместо nginx, App — как в варианте 1.
      Работает при любом nginx, но это правка кода сервера и отступление от V3 в `Program.cs`; сжатие в nginx проще и не нагружает приложение.
-  3. Оставить — проблема только у ПК с медленной сетью.
-- **Решение:** не принято.
+  3. Оставить — проблема только у ПК с медленной сетью (на 2026-12-04 — два ПК lukasz).
+- **Решение:** вариант 1, 2026-12-07 (пользователь: «будем сжимать») — gzip в nginx (файл сайта) и распаковка в App; отступление записано в
+  [[plan]] «Сжатие ответов API».
+- **Сделано 2026-12-07:**
+  - nginx — в `server` сайта (`Deploy/nginx/dispatch.myautocall.net.conf` и файл на хосте) `gzip_types application/json`, `gzip_proxied any`
+    (сжимать и клиентам за прокси с заголовком `Via`), `gzip_comp_level 5`, `gzip_vary on`. На хосте: копия прежнего файла —
+    `/home/ubuntu/dispatch.myautocall.net.conf.bak-20261207`, `nginx -t` без ошибок, `systemctl reload nginx` в 09:3x UTC; сайт, AutoCall V3
+    и Safer отвечают, в `error.log` после перезагрузки записей нет.
+  - App — `CreateCompressedHandler` в `App.xaml.cs` (`HttpClientHandler`, `AutomaticDecompression = GZip | Deflate`) для всех клиентов
+    `AddApi` (вход, ActualCompany, DatCompany, Helpers, Settings, Maps) и `EngineDataService` (`Api/Dispatch/Request|Response`); метрики и логи
+    App — без него (ответы маленькие). Опубликовано 1.0.0.3, `minimumRequiredVersion` 1.0.0.3 — App обновится при запуске.
+  - nginx сжимает только ответы 200, 403 и 404 (так устроен модуль gzip) — ошибки 400/500 с `{ error }` идут как раньше, они маленькие.
+    Проверить сжатие `curl` без входа не вышло: открытые JSON-ответы — 400.
+- **Как проверить:** после запуска App 1.0.0.3 в `/var/log/nginx/access.log` хоста размер ответа (`$body_bytes_sent`, после сжатия) у
+  `GET /Api/ActualCompany` и `POST /Api/Dispatch/Request` — было 3,7 МБ, ~8,9 МБ (`LoadDatCompanies`) и ~21,6 МБ (`LoadLoads`); в логе App —
+  время `LoadLoads`/`LoadDatCompanies` у lukasz (PA51SUV, PCCC) против таблицы выше.
+
+## B11. Census: поиск с пустым фильтром — Brokersnapshot 500 «Missing required parameters»
+
+- **Статус:** решено 2026-12-07, не сделано.
+- **Замечено:** 2026-12-04 14:23:48 UTC, один раз.
+- **Пользователи:**
+
+  | Пользователь | Сессия | Время UTC |
+  |---|---|---|
+  | szymon@ddmlogistics.com (DDM) | 20261204-140351-ce42b2, App 1.0.0.2 | 2026-12-04 14:23:48 |
+
+- **Симптом в логах:** сервер — `Brokersnapshot [500] /api/v3/companies?Limit=20&include=3: {"Success":false,"Error":{"Message":"Missing required
+  parameters"}}` (`/Api/Census/Search`); App сразу за ним — Error `Filter_TextChanged` без текста.
+- **Что видит пользователь:** в окне Census of Companies (`CensusOfCompaniesDialog`) остаётся список последнего удачного поиска — при неудаче
+  `Filter_TextChanged` только пишет ошибку в лог, `Model.Companies` не трогает; сообщения нет. Так же при любой другой ошибке поиска
+  (например, Brokersnapshot недоступен).
+- **Причина:** окно ищет через 1 с после каждого изменения фильтра. Когда все поля фильтра пустые (например, текст стёрли), `CensusService.Convert`
+  отдаёт только `Limit`, и Brokersnapshot отказывает. В V1 так же (`AutoCall.Logic.BLL/Services/CensusService.cs`). Текст ошибки в логе App теряется:
+  `_l.e("Filter_TextChanged", result.ErrorMessage)` передаёт его аргументом шаблона без места подстановки (тоже как в V1).
+- **Варианты:** (1) сервер: при пустом фильтре (только `Limit`) не звать Brokersnapshot и вернуть пустой список; (2) оставить — единичная запись,
+  пользователь ничего не теряет.
+- **Решение:** 2026-12-07 (пользователь) — вывести пояснение: при пустом фильтре ничего не найдётся. Правка App в `CensusOfCompaniesDialog`:
+  если пусты все доступные поля фильтра (DOT#, MC#, Name, Street, City, State, Phone) — запрос не отправлять, список очистить и показать в
+  окне текст вроде «Enter DOT#, MC#, name, address or phone to search». Отступление от V1 (там запрос уходил и падал). Нужна публикация App.
+  2026-12-07 (пользователь) — сообщение показывать и при других ошибках поиска.
+- **Какие ещё ошибки возможны** (цепочка App → `Api/Census/Search` → Brokersnapshot `api/v3/companies`; сервер превращает любой отказ
+  Brokersnapshot в `InfoException` → 400 с текстом; у App на `Api/*` два повтора Polly при сбое сети и 5xx; лог с 2026-12-01):
+
+  | # | Ошибка | Откуда | Что получает App | Было |
+  |---|---|---|---|---|
+  | 1 | пустой фильтр | Brokersnapshot 500 «Missing required parameters» | 400, JSON Brokersnapshot | 1 раз (этот баг) |
+  | 2 | Brokersnapshot не отвечает | таймаут сервера 60 с (`ExternalTimeout`) | через 60 с — 400 «The request was canceled due to the configured HttpClient.Timeout of 60 seconds elapsing.» | поиск — нет; карточка по DOT — 1 раз в сбой 2026-12-03 |
+  | 3 | Brokersnapshot отвечает ошибкой (500, 502, 503) | сбой у них | 400, первые 200 символов ответа — JSON или HTML-страница | поиск — нет; геокодинг — 500/502 в сбои 2026-12-03 и 04 |
+  | 4 | Brokersnapshot не принял ключ (401) или ключа нет в конфиге | `Brokersnapshot:ApiToken` | 400, текст Brokersnapshot или «Brokersnapshot is not configured» | нет |
+  | 5 | нет связи с сервером AutoDispatch | сеть пользователя, перезапуск контейнера при выкладке | после 2 повторов — «An error occurred while sending the request» и т. п. | — |
+  | 6 | непредвиденная ошибка сервера | исключение в коде | после 2 повторов — 500 «Server error {номер}» | нет |
+  | 7 | вход истёк (JWT 30 дней) или пользователь удалён | [[audit]] A3, A5 | 401 — «Server responded 401» или «Unauthorized»; перелогин запускает `EngineManager` | — |
+
+  Пустой результат — не ошибка: список очищается, сообщения нет (как в V1).
+- **Решение по ошибкам 2–7:** 2026-12-07 (пользователь, как предложено) — очистить список и показать в окне одно общее «Company search failed.
+  Try again later.»; сырой текст (JSON, HTML) пользователю не показывать, а писать в лог App с текстом ошибки — закрывает кандидата [[logging]]
+  о потерянном тексте `Filter_TextChanged`.
+- **Тот же поиск в других местах** — 2026-12-07 (пользователь): так же — сообщение пользователю, текст ошибки в лог App. Сейчас:
+
+  | Место | Что делает при ошибке сейчас |
+  |---|---|
+  | автоподбор брокера по имени в карточке груза (`EditBaseLoadControl`) | подсказки не показывает, в лог — `Filter_TextChanged` без текста |
+  | автоподбор брокера по имени на Carrier History (`DispatchCarrierHistoryBoard`) | так же |
+  | поиск по MC# в карточке груза (`EditBaseLoadControl.tbMcNumber_LostFocus`) | ничего не показывает, в лог — без текста |
+  | данные брокера груза по MC# для инвойса (`DispatchActions.CreateInvoiceAction`) | в лог не пишет, строит инвойс без данных компании из FMCSA |
+
+  При реализации: в автоподборах и при уходе с поля MC# — не модальное окно (оно прервёт ввод), а текст у поля или в выпадающем списке;
+  в Create Invoice — `MessageBoxEx.Alert` о том, что данные компании из FMCSA не получены.
+- **Объём правки:** только App (`CensusOfCompaniesDialog`, `EditBaseLoadControl`, `DispatchCarrierHistoryBoard`, `DispatchActions`), сервер не
+  меняется. Отступление от V1 — там ошибки поиска так же молча уходили в лог. Нужна публикация App.
 
 ## Наблюдения (не баги)
 
@@ -326,3 +409,14 @@
   (`C:\Users\accou`, сессия 0c4795), с тех пор не перезапускался: `Metrics report failed` 23 и `Connection lost: Response: The operation was
   canceled` 18 с 01:31 до 08:29 — обрывы сети ПК, App переподключается. Ещё одна запись `Connection lost` у другой его сессии и warning
   длительности history-cleanup (B3).
+- **2026-12-04 10:00 – 2026-12-07 05:00 UTC — разбор лога.** Error 118, все 2026-12-04, Fatal нет; 12-05 и 12-06 (выходные) — только warning.
+  Почти все ошибки — сбой Brokersnapshot `geo/google/latlng` 17:02–17:40 UTC (таймауты 5 с, 500, 502) и его следствие `LoadNameOfLocation`
+  на webhook `/Dispatch/UpdateLocation`. В то же окно keeppingin.com `TimeZone_Get` дважды не ответил за 10 с (`GetTypedTimeZone`, 17:08 и 17:09) —
+  у info@agkexpress.com три `SaveLoads` по 10 с (сохранение прошло, ждало часовой пояс). Остальное:
+  `SaveDatCompany` 19,8 с у szymon@ddmlogistics.com — внутри запроса уходят два письма карриеру (Insurance Instructions, Carrier Registration
+  Confirmation) через SMTP компании, как в V1; `ConfirmationSend` 7,3 с у lukasz — тоже SMTP. Трекер CarrierView у 56392 после снятия карриера
+  (2026-12-04 18:00, см. B9) слал позиции ещё 28 ч — 189 снимков груза: при снятии карриера App трекер не выключает, для этого отдельное действие
+  `DisableCarrierViewTracker`, как в V1. `Load 21702 … DatCompanyId is NULL` на `/Confirmation/` (2026-12-07 04:57) — старая ссылка, как 12922.
+  `LogIn failed: dispatch@oldjamesfreight.com` на сайте (14:23, один раз, повторного входа нет). `AutoPhoneV2: SipLogin is empty` у agkexpress и
+  `MicroSIP is not running` у szymon — софтфон не настроен или не запущен. `Connection lost` / `Metrics report failed` — обрывы сети у lukasz и
+  agkexpress. Все запуски App с 2026-12-04 10:00 — 1.0.0.2; B7 и B8 не повторялись.

@@ -36,6 +36,10 @@ nginx + Let's Encrypt на хосте, секреты только в `appsettin
    поставлен как есть до certbot — лимит сразу в нужном `server`, `nginx -t` без предупреждений. (На старом хосте применялся вручную 2026-11-30
    после certbot: `proxy_http_version` и `proxy_set_header` перенесены из `location /` на уровень `server`, иначе location входа шли бы без
    `X-Forwarded-*`; предупреждение `proxy_headers_hash` убиралось `proxy_headers_hash_max_size 1024; proxy_headers_hash_bucket_size 128;`.)
+   Сжатие JSON (2026-12-07, [[bugs]] B10, отличие от V3 — [[plan]] «Сжатие ответов API»): в `server` сайта `gzip_types application/json`,
+   `gzip_proxied any`, `gzip_comp_level 5`, `gzip_vary on`; `gzip on` — глобально в `nginx.conf` хоста, его не трогаем (там же Safer и
+   AutoCall V3). На хосте файл после certbot отличается от репозитория (блок 443 и редирект с 80) — правки в него вносить вставкой тех же
+   строк, а не копированием файла из репозитория. Копия до правки — `/home/ubuntu/dispatch.myautocall.net.conf.bak-20261207`.
 4. `certbot --nginx -d dispatch.myautocall.net --redirect` — после смены DNS. Сертификат на новом хосте — до 2027-03-01, `certbot.timer` активен.
 5. `appsettings.Production.json` из `Deploy/AutoDispatch.Web/appsettings.Production.json.example` (при переезде — копия со старого хоста).
 6. `Scripts/publish-autodispatch-web.ps1`; проверка `curl /Test`, `docker --context autodispatch-aws logs`. Два контейнера на одной БД не
