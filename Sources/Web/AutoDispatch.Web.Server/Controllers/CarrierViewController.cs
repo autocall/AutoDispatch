@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using AutoDispatch.Web.Common;
+using AutoDispatch.Web.Common.Extensions;
 using AutoDispatch.Web.Logic;
 using AutoDispatch.Web.Logic.Services.Dispatch;
 using AutoDispatch.Web.Logic.WebServices.CarrierView;
+using AutoDispatch.Web.Server.Infrastructure;
 
 namespace AutoDispatch.Web.Server.Controllers;
 
@@ -17,8 +19,15 @@ public class CarrierViewController : BaseController {
 
     public CarrierViewController(ServicesHost host) : base(host) { }
 
-    [HttpPost("~/Dispatch/UpdateLocation")]
+    [HttpPost("~/Dispatch/UpdateLocation"), EnableBodyBuffering]
     public async Task<ActionResult> UpdateLocation([FromBody] CarrierViewUpdateLocationRequest model) {
+        if (model?.load == null) {
+            // без груза (bugs B4): вместо NullReferenceException — сырое тело, по нему виден тип события; ответ — как при ошибке
+            using (_l.Property(AppSettings.LogDetailsProperty, await ReadRawBodyAsync())) {
+                _l.w("UpdateLocation: request without load");
+            }
+            return JsonSuccess(new { Success = false, Error = "Request without load" });
+        }
         try {
             await DispatchService.CarrierViewUpdateLocationAsync(model);
             return JsonSuccess(new { Success = true });
@@ -26,5 +35,11 @@ public class CarrierViewController : BaseController {
             _l.e("UpdateLocation", e);
             return JsonSuccess(new { Success = false, Error = e.Message });
         }
+    }
+
+    private async Task<string> ReadRawBodyAsync() {
+        Request.Body.Position = 0;
+        using var reader = new StreamReader(Request.Body, leaveOpen: true);
+        return (await reader.ReadToEndAsync()).Truncate(AppSettings.ClientLogDetailsMaxLength);
     }
 }

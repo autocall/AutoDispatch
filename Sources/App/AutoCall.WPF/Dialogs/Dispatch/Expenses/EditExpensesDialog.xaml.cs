@@ -1,4 +1,5 @@
 ﻿using System;
+using AutoCall.WPF.Extensions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -27,7 +28,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void Delete_OnClicked(object sender, RoutedEventArgs e) {
             var expense = (ExpenseViewModel)((FrameworkElement)sender).DataContext;
-            if (MessageBox.Show("Please confirm to delete expense\n" + expense.ToString(), "Delete expense", MessageBoxButton.OKCancel) == MessageBoxResult.Cancel) {
+            if (MessageBoxEx.Show("Please confirm to delete expense\n" + expense.ToString(), "Delete expense", MessageBoxButton.OKCancel) == MessageBoxResult.Cancel) {
                 return;
             }
             expense.Cost = null;
@@ -39,7 +40,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         private void Calculate_OnClicked(object sender, RoutedEventArgs e) {
             var exp = (ExpenseViewModel)((FrameworkElement)sender).DataContext;
             if (exp.IsCalculable == false) {
-                MessageBox.Show("This expense is not calculable");
+                MessageBoxEx.Show("This expense is not calculable");
                 return;
             }
             switch (exp.Type) {

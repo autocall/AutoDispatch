@@ -61,7 +61,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                 return;
             }
             if (DispatchBoardViewModel.Instance.Warehouses.Any(e => e.Name.Trim().ToLower() == Model.Name.Trim().ToLower() && e.EntityId != Model.EntityId)) {
-                MessageBox.Show($"Warehouse Number '{Model.Name}' already exists", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBoxEx.Show($"Warehouse Number '{Model.Name}' already exists", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 

@@ -205,6 +205,10 @@ public partial class DispatchService {
         if (load == null) {
             return;
         }
+        if (load.DatCompanyId == null) {
+            // карриера сняли, а трекер не выключили (DisableCarrierViewTracker) — позиции идут дальше (logging.md п. 4.4, у 56392 — 28 ч)
+            _l.w($"UpdateLocation: load {load.IndexString} ({load.EntityId}) has no carrier, tracker {model.load.id} is still active");
+        }
         await this.LocationLoadChanged(new LocationLoadChangedRequestData(AdUser.SystemUserId) {
             Location = new LocationDto {
                 Latitude = model.position.latitude,
@@ -264,7 +268,9 @@ public partial class DispatchService {
                         (e.WasAtDelivery == true && now - e.LastStatusChangedDate > _1hour && e.Status == status2)).ToList();
 
         var loads = loadEntities.Select(LoadConverter.ToDto).ToList();
+        var changes = new List<string>();
         foreach (var load in loads) {
+            changes.Add($"{load.IndexString}: {load.Status} → {(load.Status == LoadStatus.AtPickUp ? LoadStatus.Waiting1 : LoadStatus.Waiting2)}");
             switch (load.Status) {
                 case LoadStatus.AtPickUp:
                     load.Status = LoadStatus.Waiting1;
@@ -283,6 +289,8 @@ public partial class DispatchService {
         var adminId = AdUser.SystemUserId;
         List<Load> entities = await BaseSavesAsync<LoadDto, Load>(adminId, loads, groupId);
         await this._saveEventHistoriesLoadsAsync(EventTypeModel.BookedLoad, entities.ToDictionary(e => e, e => (int?)null), LoadParentType.None, adminId);
+        // статус сменила задача, а не пользователь (logging.md п. 4.6)
+        _l.i($"LoadWaiting: {loads.Count} loads → Waiting: {String.Join(", ", changes)}");
     }
 
     #endregion [ jobs ]

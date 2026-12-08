@@ -163,7 +163,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void Delete_Clicked(object sender, RoutedEventArgs e) {
             if (gridCompanies.SelectedItem != null) {
-                if (MessageBox.Show("Are you sure you want to delete selected Company?", "Delete Company",
+                if (MessageBoxEx.Show("Are you sure you want to delete selected Company?", "Delete Company",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                     return;
                 base.BusyStart();

@@ -1,4 +1,5 @@
 ﻿using System;
+using AutoCall.WPF.Extensions;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -63,7 +64,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void btnOk_Clicked(object sender, RoutedEventArgs args) {
             if (DispatchBoardViewModel.Instance.Trailers.Any(e => e.Number.Trim().ToLower() == Model.Number.Trim().ToLower() && e.EntityId != Model.EntityId)) {
-                MessageBox.Show($"Trailer Number '{Model.Number}' already exists", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBoxEx.Show($"Trailer Number '{Model.Number}' already exists", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 

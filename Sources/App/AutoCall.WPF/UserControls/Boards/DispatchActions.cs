@@ -152,7 +152,7 @@ namespace AutoCall.WPF.UserControls.Boards {
                 MessageBoxEx.Alert("Operation is not available");
                 return;
             }
-            if (MessageBox.Show($"Do not forget to link cargo with shipments\nDo you want to continue?",
+            if (MessageBoxEx.Show($"Do not forget to link cargo with shipments\nDo you want to continue?",
                 "Alert",
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Information) == MessageBoxResult.Cancel) {
@@ -189,7 +189,7 @@ namespace AutoCall.WPF.UserControls.Boards {
                         if (response.Fields["Operating Status:"] == "ACTIVE") {
                             BindLoads(loads, company);
                         } else {
-                            if (MessageBox.Show($"Operating Status: {response.Fields["Operating Status:"]}\nContinue the current operation?",
+                            if (MessageBoxEx.Show($"Operating Status: {response.Fields["Operating Status:"]}\nContinue the current operation?",
                                     "Alert",
                                     MessageBoxButton.YesNo,
                                     MessageBoxImage.Warning) == MessageBoxResult.Yes) {
@@ -200,7 +200,7 @@ namespace AutoCall.WPF.UserControls.Boards {
                         MessageBoxEx.Alert("'Operating Status' was not found\nThe current operation cannot continue");
                     }
                 } else {
-                    if (MessageBox.Show(response.ErrorMessage + "\nDo you want to continue?", "", MessageBoxButton.OKCancel, MessageBoxImage.Error) == MessageBoxResult.OK) {
+                    if (MessageBoxEx.Show(response.ErrorMessage + "\nDo you want to continue?", "", MessageBoxButton.OKCancel, MessageBoxImage.Error) == MessageBoxResult.OK) {
                         BindLoads(loads, company);
                     }
                 }
@@ -271,7 +271,7 @@ namespace AutoCall.WPF.UserControls.Boards {
             if (dlg.ShowDialog() == true) {
                 var selectedLoad = dlg.Model.SelectedItem.Load;
                 var initialLoad = wrapper.Load;
-                if (MessageBox.Show($@"{selectedLoad.IndexExtra} {selectedLoad.OriginCity} -> {selectedLoad.DestinationCity}
+                if (MessageBoxEx.Show($@"{selectedLoad.IndexExtra} {selectedLoad.OriginCity} -> {selectedLoad.DestinationCity}
   {initialLoad.IndexExtra} {initialLoad.OriginCity} -> {initialLoad.DestinationCity}
  
 Do you want to link the loads?",
@@ -418,7 +418,7 @@ Do you want to link the loads?",
 
         public void BrokerDispatchDeliveredAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"BrokerDispatchDeliveredAction");
-            if (MessageBox.Show("Please confirm that the cargo was delivered", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm that the cargo was delivered", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 var clone = (LoadViewModel)wrapper.Load.Clone();
                 clone.Status = LoadStatus.Delivered;
                 clone.BoardType = DispatchBoardType.BrokerAccount;
@@ -437,7 +437,7 @@ Do you want to link the loads?",
 
         public object BrokerDispatchAtPickUpAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"BrokerDispatchAtPickUpAction");
-            if (MessageBox.Show("Please confirm that the load is on pickup", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm that the load is on pickup", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 var clone = (LoadViewModel)wrapper.Load.Clone();
                 clone.Status = LoadStatus.AtPickUp;
                 _dispatchService.SaveLoad(clone, _control.SaveCompleted);
@@ -451,7 +451,7 @@ Do you want to link the loads?",
 
         public void BrokerDispatchPickedUpAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"BrokerDispatchPickedUpAction");
-            if (MessageBox.Show("Please confirm that load was picked up", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm that load was picked up", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 var clone = (LoadViewModel)wrapper.Load.Clone();
                 clone.Status = LoadStatus.InTransit;
                 _dispatchService.SaveLoad(clone, _control.SaveCompleted);
@@ -462,7 +462,7 @@ Do you want to link the loads?",
 
         public object CarrierDispatchAtPickUpAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"CarrierDispatchAtPickUpAction");
-            if (MessageBox.Show("Please confirm that the load is on pickup", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm that the load is on pickup", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 var clone = (LoadViewModel)wrapper.Load.Clone();
                 clone.Status = LoadStatus.AtPickUp;
                 _dispatchService.SaveLoad(clone, _control.SaveCompleted);
@@ -505,7 +505,7 @@ Do you want to link the loads?",
 
         public object CarrierDispatchInTransitAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"CarrierDispatchInTransitAction");
-            if (MessageBox.Show("Please confirm that the load in transit", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm that the load in transit", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 var clone = (LoadViewModel)wrapper.Load.Clone();
                 clone.Status = LoadStatus.InTransit;
                 _dispatchService.SaveLoad(clone, _control.SaveCompleted);
@@ -524,7 +524,7 @@ Do you want to link the loads?",
                 MessageBoxEx.Alert("Destination warehouse was not found");
                 return;
             }
-            if (MessageBox.Show($"Please confirm that the load is moving to the destination warehouse '{wrapper.DestinationWarehouse?.Name}'", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show($"Please confirm that the load is moving to the destination warehouse '{wrapper.DestinationWarehouse?.Name}'", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 BindLoads(
                     ReplaceContainers(new List<Wrapper1LoadViewModel>() { wrapper }).Select(e => (LoadViewModel)e.Load.Clone()).ToList(),
                     wrapper.DestinationWarehouse);
@@ -540,7 +540,7 @@ Do you want to link the loads?",
                     return null;
                 }
             }
-            if (MessageBox.Show("Please confirm that the load is on delivery", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm that the load is on delivery", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 var clone = (LoadViewModel)wrapper.Load.Clone();
                 clone.Status = LoadStatus.AtDelivery;
                 _dispatchService.SaveLoad(clone, _control.SaveCompleted);
@@ -565,11 +565,11 @@ Do you want to link the loads?",
             if (wrapper.Load.Gains.Any(e =>
                  (e.Type == GainType.Lumper || e.Type == GainType.detention) &&
                  e.Cost != 0 && e.Paid == false)) {
-                if (MessageBox.Show("PLEASE CHECK IF THERE WAS LUMPER OR DETENTION BEFORE CLOSING THE LOAD", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) {
+                if (MessageBoxEx.Show("PLEASE CHECK IF THERE WAS LUMPER OR DETENTION BEFORE CLOSING THE LOAD", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) {
                     return null;
                 }
             } else {
-                if (MessageBox.Show("Please confirm that the cargo was delivered", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) {
+                if (MessageBoxEx.Show("Please confirm that the cargo was delivered", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) {
                     return null;
                 }
             }
@@ -582,7 +582,7 @@ Do you want to link the loads?",
                 if (DispatchBoardViewModel.Instance.Loads.Any(e => e.TrailerId != trailerId &&
                     e.ParentId != null && loadIds.Contains(e.ParentId) &&
                     DisplayAttribute.GetOrder(e.Status) < DisplayAttribute.GetOrder(LoadStatus.Delivered))) {
-                    if (MessageBox.Show("Not all parts of the load are loaded into the trailer!\nAre you sure you want to continue the operation?", "Warning", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) {
+                    if (MessageBoxEx.Show("Not all parts of the load are loaded into the trailer!\nAre you sure you want to continue the operation?", "Warning", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) {
                         return null;
                     }
                 }
@@ -674,7 +674,7 @@ Do you want to link the loads?",
             var load = (LoadViewModel)GetParentIfExists(wrapper.Load).Clone();
             if (load.ConfirmationFile == null) {
                 // Add confirmation
-                if (MessageBox.Show($"Do you have confirmation for load {load.IndexString}?", "", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) {
+                if (MessageBoxEx.Show($"Do you have confirmation for load {load.IndexString}?", "", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) {
                     var dialog = new FileConfirmationDialog(_dispatchService);
                     dialog.Model = load;
                     return dialog.ShowDialog() == true;
@@ -693,7 +693,7 @@ Do you want to link the loads?",
                 return false;
             } else {
                 if (wrapper.Load.Container == true) {
-                    if (MessageBox.Show($@"Are you sure you want to assign loads?
+                    if (MessageBoxEx.Show($@"Are you sure you want to assign loads?
 {String.Join("\n", wrapper.Children.Select(w => $"#{w.Load.IndexString} {w.Load.OriginCity} -> {w.Load.DestinationCity}"))}",
   "Assign Load", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                         return true;
@@ -818,7 +818,7 @@ Do you want to link the loads?",
             var datCompanyService = App.Services.GetRequiredService<DatCompanyDataService>();
 
             var clone = (LoadViewModel)wrapper.Load.Clone();
-            clone.ShowPickupAddress = MessageBox.Show("Show pickup address?", "Create Confirmation",
+            clone.ShowPickupAddress = MessageBoxEx.Show("Show pickup address?", "Create Confirmation",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
 
             _control.BusyStart($"Loading details of '{wrapper.DatCompany.Name}'...");
@@ -1190,7 +1190,7 @@ Do you want to link the loads?",
                 MessageBoxEx.Alert("a file does not exist");
                 return;
             }
-            if (MessageBox.Show($"Are you sure you want to delete BOL?", "Delete BOL",
+            if (MessageBoxEx.Show($"Are you sure you want to delete BOL?", "Delete BOL",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                 return;
             var clone = (LoadViewModel)wrapper.Load.Clone();
@@ -1206,7 +1206,7 @@ Do you want to link the loads?",
                 MessageBoxEx.Alert("a file does not exist");
                 return;
             }
-            if (MessageBox.Show($"Are you sure you want to delete POD?", "Delete POD",
+            if (MessageBoxEx.Show($"Are you sure you want to delete POD?", "Delete POD",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                 return;
             var clone = (LoadViewModel)wrapper.Load.Clone();
@@ -1218,7 +1218,7 @@ Do you want to link the loads?",
 
         public void DeleteConfirmationAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"DeleteConfirmationAction");
-            if (MessageBox.Show($"Are you sure you want to delete confirmation?", "Delete confirmation",
+            if (MessageBoxEx.Show($"Are you sure you want to delete confirmation?", "Delete confirmation",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                 return;
             var clone = (LoadViewModel)wrapper.Load.Clone();
@@ -1235,7 +1235,7 @@ Do you want to link the loads?",
 
         public void DeletePhotoAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"DeletePhotoAction");
-            if (MessageBox.Show($"Are you sure you want to delete photo?", "Delete photo",
+            if (MessageBoxEx.Show($"Are you sure you want to delete photo?", "Delete photo",
                          MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                 return;
             var clone = (LoadViewModel)wrapper.Load.Clone();
@@ -1246,7 +1246,7 @@ Do you want to link the loads?",
 
         public void DeleteLoadAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"DeleteLoadAction");
-            if (MessageBox.Show($"Are you sure you want to delete selected load?\n{wrapper.Load.IndexString}", "Delete load",
+            if (MessageBoxEx.Show($"Are you sure you want to delete selected load?\n{wrapper.Load.IndexString}", "Delete load",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                 return;
             _dispatchService.DeleteLoads(new List<Guid>() { wrapper.Load.EntityId }, _control.SaveCompleted);
@@ -1262,7 +1262,7 @@ Do you want to link the loads?",
             if (wrappers.All(w => w.Load.BoardType == _control.DispatchBoardType)) {
                 // Check is there selected patterns
                 // Show confirmation message
-                if (MessageBox.Show($"Are you sure you want to delete selected load(s)?\n\n{String.Join(", ", wrappers.Select(w => $"#{w.Load.IndexString}"))}", "Delete load(s)",
+                if (MessageBoxEx.Show($"Are you sure you want to delete selected load(s)?\n\n{String.Join(", ", wrappers.Select(w => $"#{w.Load.IndexString}"))}", "Delete load(s)",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                     return;
                 _dispatchService.DeleteLoads(wrappers.Select(w => w.Load.EntityId).ToList(), _control.SaveCompleted);
@@ -1272,7 +1272,7 @@ Do you want to link the loads?",
             if (wrappers.All(w => w.Load.BoardType != _control.DispatchBoardType)) {
                 // Check is there selected patterns
                 // Show confirmation message
-                if (MessageBox.Show($"Are you sure you want to remove selected load(s)?\n\n{String.Join(", ", wrappers.Select(w => $"#{w.Load.IndexString}"))}", "Remove load(s)",
+                if (MessageBoxEx.Show($"Are you sure you want to remove selected load(s)?\n\n{String.Join(", ", wrappers.Select(w => $"#{w.Load.IndexString}"))}", "Remove load(s)",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                     return;
                 _control.BusyStart("Deleting...");
@@ -1441,7 +1441,7 @@ Do you want to link the loads?",
                 return;
             }
 
-            clone.ShowPickupAddress = MessageBox.Show("Show pickup address?", "Create Confirmation",
+            clone.ShowPickupAddress = MessageBoxEx.Show("Show pickup address?", "Create Confirmation",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
             clone.EmailConfirmationSentDate = null;
 
@@ -1678,13 +1678,13 @@ Do you want to link the loads?",
 
         public void MoveToAccountingAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"MoveToAccountingAction");
-            if (MessageBox.Show($"Do not forget to link cargo with shipments\nDo you want to continue?",
+            if (MessageBoxEx.Show($"Do not forget to link cargo with shipments\nDo you want to continue?",
                 "Alert",
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Information) == MessageBoxResult.Cancel) {
                 return;
             }
-            if (MessageBox.Show("Please confirm that you want to move load(s) to accounting", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm that you want to move load(s) to accounting", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 var clones = new List<LoadViewModel>() { (LoadViewModel)wrapper.Load.Clone() };
                 clones.AddRange(Wrapper1LoadViewModel.GetRecursiveChildren(wrapper).Select(w => (LoadViewModel)w.Load.Clone()));
                 foreach (var clone in clones) {
@@ -1717,7 +1717,7 @@ Do you want to link the loads?",
                 MessageBoxEx.Error("Please create 'TNU' trailer");
                 return;
             }
-            if (MessageBox.Show("Please confirm that you want to move load(s) to accounting (TNU)", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm that you want to move load(s) to accounting (TNU)", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 var clones = new List<LoadViewModel>() { (LoadViewModel)wrapper.Load.Clone() };
                 clones.AddRange(Wrapper1LoadViewModel.GetRecursiveChildren(wrapper).Select(w => (LoadViewModel)w.Load.Clone()));
                 foreach (var clone in clones) {
@@ -1742,13 +1742,13 @@ Do you want to link the loads?",
 
         public void MoveToAccountingAsDeliveredAction(Wrapper1LoadViewModel wrapper) {
             StackLogger.Push($"MoveToAccountingAsDeliveredAction");
-            if (MessageBox.Show($"Do not forget to link cargo with shipments\nDo you want to continue?",
+            if (MessageBoxEx.Show($"Do not forget to link cargo with shipments\nDo you want to continue?",
                 "Alert",
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Information) == MessageBoxResult.Cancel) {
                 return;
             }
-            if (MessageBox.Show("Please confirm that you want to move load(s) to accounting", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm that you want to move load(s) to accounting", "Confirm", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 var clones = new List<LoadViewModel>() { (LoadViewModel)wrapper.Load.Clone() };
                 clones.AddRange(Wrapper1LoadViewModel.GetRecursiveChildren(wrapper).Select(w => (LoadViewModel)w.Load.Clone()));
                 foreach (var clone in clones) {

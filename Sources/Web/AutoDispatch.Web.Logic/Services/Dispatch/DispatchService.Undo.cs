@@ -121,7 +121,11 @@ public partial class DispatchService {
             }
             if (apply) {
                 await Table<HistoryObject>().Where(h => h.ReferenceId == entityId && h.Id >= historyId).Set(h => h.Undo, true).UpdateAsync();
+                var before = entity;
                 entity = ObjectConverter.ToModel<TEntity>(dto);
+                if (before is Load oldLoad && entity is Load newLoad) {
+                    ConfirmationResetLog.Write(oldLoad, newLoad, null, Host.DispatchRequestName); // logging.md п. 2
+                }
                 entity.HistoryId = historyObject.Id; // save history
                 await UpdateAsync(entity);
             }
@@ -162,7 +166,11 @@ public partial class DispatchService {
                     dto.LastModifiedById = entity.LastModifiedById;
                     dto.LastModifiedDate = entity.LastModifiedDate;
                 }
+                var before = entity;
                 entity = ObjectConverter.ToModel<TEntity>(dto);
+                if (before is Load oldLoad && entity is Load newLoad) {
+                    ConfirmationResetLog.Write(oldLoad, newLoad, null, Host.DispatchRequestName); // logging.md п. 2
+                }
                 entity.HistoryId = historyObject.Id; // save history
                 await UpdateAsync(entity);
                 entities.Add(entity);

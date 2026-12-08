@@ -71,7 +71,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
             if (Model.FullUnload == false) {
                 if (Model.InitialLoad.ParentId == null) {
-                    if (MessageBox.Show($"Please confirm the operation\n\n{Model.InitialLoad.OriginCity} → {Model.InitialLoad.DestinationCity}\n (new) {Model.Load1.OriginCity} → {Model.Load1.DestinationCity}\n  (new) {Model.Load2.OriginCity} → {Model.Load2.DestinationCity}",
+                    if (MessageBoxEx.Show($"Please confirm the operation\n\n{Model.InitialLoad.OriginCity} → {Model.InitialLoad.DestinationCity}\n (new) {Model.Load1.OriginCity} → {Model.Load1.DestinationCity}\n  (new) {Model.Load2.OriginCity} → {Model.Load2.DestinationCity}",
                         "Alert", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) {
                         return;
                     }
@@ -94,7 +94,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                         MessageBoxEx.Alert(this, "Operation is not available.");
                         return;
                     }
-                    if (MessageBox.Show($"Please confirm the operation\n\n(edit) {Model.Load1.OriginCity} → {Model.Load1.DestinationCity}\n(new) {Model.Load2.OriginCity} → {Model.Load2.DestinationCity}",
+                    if (MessageBoxEx.Show($"Please confirm the operation\n\n(edit) {Model.Load1.OriginCity} → {Model.Load1.DestinationCity}\n(new) {Model.Load2.OriginCity} → {Model.Load2.DestinationCity}",
                         "Alert", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) {
                         return;
                     }
@@ -114,7 +114,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                 }
             } else {
                 if (Model.InitialLoad.ParentId == null) {
-                    if (MessageBox.Show($"Please confirm the operation\n\n{Model.InitialLoad.OriginCity} → {Model.InitialLoad.DestinationCity}\n (new) {Model.Load2.OriginCity} → {Model.Load2.DestinationCity}\n  (new) {Model.Load2.DestinationCity} → {Model.Load1.DestinationCity}",
+                    if (MessageBoxEx.Show($"Please confirm the operation\n\n{Model.InitialLoad.OriginCity} → {Model.InitialLoad.DestinationCity}\n (new) {Model.Load2.OriginCity} → {Model.Load2.DestinationCity}\n  (new) {Model.Load2.DestinationCity} → {Model.Load1.DestinationCity}",
                         "Alert", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) {
                         return;
                     }
@@ -145,7 +145,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                         MessageBoxEx.Alert(this, "Operation is not available.");
                         return;
                     }
-                    if (MessageBox.Show(this, $"Please confirm the operation\n\n(new) {Model.Load2.OriginCity} → {Model.Load2.DestinationCity}\n(edit) {Model.Load2.DestinationCity} → {Model.Load1.DestinationCity}",
+                    if (MessageBoxEx.Show(this, $"Please confirm the operation\n\n(new) {Model.Load2.OriginCity} → {Model.Load2.DestinationCity}\n(edit) {Model.Load2.DestinationCity} → {Model.Load1.DestinationCity}",
                         "Alert", MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) {
                         return;
                     }

@@ -44,8 +44,8 @@ namespace AutoDispatch.Logic.DataServices {
         /// <returns>Wrapper on Response Data</returns>
         public async Task<EventResponseWrapper> RequestAsync(EventRequestWrapper eventRequest) {
             try {
-                var data = await PostEventAsync(RequestUrl, eventRequest.Request);
-                return new EventResponseWrapper(data);
+                var (data, size) = await PostEventAsync(RequestUrl, eventRequest.Request);
+                return new EventResponseWrapper(data) { Size = size };
             } catch (Exception e) {
                 return new EventResponseWrapper(e);
             }
@@ -65,8 +65,8 @@ namespace AutoDispatch.Logic.DataServices {
                 // сервер отвечает не позже EventWaitTimeout (30 с): молча оборванная связь замечается за ResponseTimeout,
                 // а не за общий таймаут клиента (10 минут — под Request с файлами)
                 using (var timeout = new CancellationTokenSource(ResponseTimeout)) {
-                    var data = await PostEventAsync(ResponseUrl, eventRequest, timeout.Token);
-                    return new EventResponseWrapper(data);
+                    var (data, size) = await PostEventAsync(ResponseUrl, eventRequest, timeout.Token);
+                    return new EventResponseWrapper(data) { Size = size };
                 }
             } catch (Exception e) {
                 return new EventResponseWrapper(e);
@@ -77,8 +77,10 @@ namespace AutoDispatch.Logic.DataServices {
 
         /// <summary>
         ///     V1: HttpWebRequest бросал WebException на ответ не 2xx — здесь HttpRequestException с кодом ответа
-        ///     (по нему EngineManager отличает 401 и неповторяемые 4xx) и текстом ошибки сервера { error } </summary>
-        private async Task<EventResponse> PostEventAsync(string url, EventRequest eventRequest, CancellationToken cancellation = default) {
+        ///     (по нему EngineManager отличает 401 и неповторяемые 4xx) и текстом ошибки сервера { error }.
+        ///     size — длина ответа после распаковки gzip (JSON — латиница, символы ≈ байты), для Slow request и записи старта
+        ///     (AI/wiki/logging.md п. 4.3); размер по сети — в nginx access.log </summary>
+        private async Task<(EventResponse data, long size)> PostEventAsync(string url, EventRequest eventRequest, CancellationToken cancellation = default) {
             using (var request = CreateRequest(HttpMethod.Post, url)) {
                 string strRequest = JsonExtension.SerializeObject(eventRequest);
                 request.Content = new StringContent(strRequest, Encoding.UTF8, "application/x-www-form-urlencoded");
@@ -87,7 +89,7 @@ namespace AutoDispatch.Logic.DataServices {
                     if (response.IsSuccessStatusCode == false) {
                         throw new HttpRequestException(ReadError(strResult) ?? $"Server responded {(int)response.StatusCode}", null, response.StatusCode);
                     }
-                    return JsonExtension.DeserializeObject<EventResponse>(strResult);
+                    return (JsonExtension.DeserializeObject<EventResponse>(strResult), strResult.Length);
                 }
             }
         }

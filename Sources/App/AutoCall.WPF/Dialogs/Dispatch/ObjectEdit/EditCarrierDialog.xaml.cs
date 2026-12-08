@@ -44,6 +44,9 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         /// <summary>
         ///     Gets or sets dialog view model </summary>
+        protected override string LogObject =>
+            Model == null ? null : $"carrier {(String.IsNullOrEmpty(Model.Name) ? "new" : Model.Name)} MC# {Model.McNumber} ({Model.EntityId})";
+
         public DatCompanyViewModel Model {
             get { return DataContext as DatCompanyViewModel; }
             set {
@@ -120,7 +123,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                     MessageBoxEx.Error(this, "unknown type of carrier: " + tbEntityType.Text);
                     return;
                 }
-                if (MessageBox.Show("please confirm you save the carrier without search by #?", "Find Carrier", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) {
+                if (MessageBoxEx.Show("please confirm you save the carrier without search by #?", "Find Carrier", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) {
                     Model.EntityType = type;
                     Model.Name = tbLegalName.Text;
                     Model.McNumber = DispatchHelper.GetMc(mc);
@@ -316,7 +319,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         }
 
         private void InsuranceBrower_OnClicked(object sender, RoutedEventArgs e) {
-            MessageBox.Show("Please confirm that your company is listed as certificate holder on carrier's insurance", "", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBoxEx.Show("Please confirm that your company is listed as certificate holder on carrier's insurance", "", MessageBoxButton.OK, MessageBoxImage.Information);
 
             var dialog = new OpenFileDialog();
             dialog.Title = "Attach insurance";
@@ -392,7 +395,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
             if (Model.SetupPacket.WorkersCompensationInsuranceAgencyId != null) {
                 if (Model.SetupPacket.WorkersCompensationInsuranceAgency != null) {
                     var tmp = Model.SetupPacket.WorkersCompensationInsuranceAgency;
-                    var msgResult = MessageBox.Show($@"Insurance Agency Company Name: {tmp.CompanyName}
+                    var msgResult = MessageBoxEx.Show($@"Insurance Agency Company Name: {tmp.CompanyName}
 Insurance Agency Phone: {tmp.Phone}
 Insurance Agency Fax: {tmp.Fax}
 Insurance Agency Email: {tmp.Email}
@@ -406,7 +409,7 @@ Are the insurance agency data entered correctly?", "Workers Compensation", Messa
                         BusyStart();
                     }
                     if (msgResult == MessageBoxResult.No) {
-                        if (MessageBox.Show("Do you want to send an email to the carrier to edit the data of the insurance agency?",
+                        if (MessageBoxEx.Show("Do you want to send an email to the carrier to edit the data of the insurance agency?",
                             "Workers Compensation", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                             var datCompany = (DatCompanyViewModel)Model.Clone();
                             _service.SetupPacketEditSend(datCompany.EntityId, ActionDatCompany_Completed);
@@ -420,7 +423,7 @@ Are the insurance agency data entered correctly?", "Workers Compensation", Messa
                     _webl.e("Model.SetupPacket.WorkersCompensationInsuranceAgency is null");
                     MessageBoxEx.Error(this, "Error");
                 }
-            } else if (MessageBox.Show("Please confirm to accept setup packet registration?", "setup packet registration", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            } else if (MessageBoxEx.Show("Please confirm to accept setup packet registration?", "setup packet registration", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 Model.SetupPacketAccept = true;
                 var datCompany = (DatCompanyViewModel)Model.Clone();
                 _service.SaveDatCompany(this.Model, ActionDatCompany_Completed);
@@ -429,7 +432,7 @@ Are the insurance agency data entered correctly?", "Workers Compensation", Messa
         }
 
         private void SetupPacketReject_OnClick(object sender, RoutedEventArgs e) {
-            if (MessageBox.Show("Please confirm the rejection of the setup packet registration?", "setup packet registration", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("Please confirm the rejection of the setup packet registration?", "setup packet registration", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.OK) {
                 Model.SetupPacketCompleted = false;
                 var datCompany = (DatCompanyViewModel)Model.Clone();
                 _service.SaveDatCompany(this.Model, ActionDatCompany_Completed);
@@ -510,7 +513,7 @@ Are the insurance agency data entered correctly?", "Workers Compensation", Messa
 
         private void BaseDispatchDialog_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
             if (DialogResult != true && Model.HasChanges(this._originViewModel)) {
-                var result = MessageBox.Show("Do you want to save the changes before closing?", "", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                var result = MessageBoxEx.Show("Do you want to save the changes before closing?", "", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
                 switch (result) {
                     case MessageBoxResult.Yes:
                         SaveDatCompany(w => SaveCompleted(w));

@@ -61,7 +61,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                 return;
             }
             if (DispatchBoardViewModel.Instance.Yards.Any(e => e.Name.Trim().ToLower() == Model.Name.Trim().ToLower() && e.EntityId != Model.EntityId)) {
-                MessageBox.Show($"Yard Number '{Model.Name}' already exists", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBoxEx.Show($"Yard Number '{Model.Name}' already exists", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 

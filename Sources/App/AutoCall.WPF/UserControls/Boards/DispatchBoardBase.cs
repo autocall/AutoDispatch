@@ -623,6 +623,7 @@ namespace AutoCall.WPF.UserControls.Boards {
                 _totalBrokerHistoryInitCompleted) {
                 await _model.RefreshWrappersAsync();
                 _model.Loading = false;
+                StartupLog.Complete(); // logging.md п. 4.2 — одна запись за запуск
                 _model.LoadedInvoke();
                 Debug.WriteLine("Loaded");
             }
@@ -1566,7 +1567,7 @@ namespace AutoCall.WPF.UserControls.Boards {
 
         protected async void ExportAction(RadGridView grid, string fileName) {
 
-            var showSubloads = MessageBox.Show("Do you want to show SubLoads?", "Export to Excel", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            var showSubloads = MessageBoxEx.Show("Do you want to show SubLoads?", "Export to Excel", MessageBoxButton.YesNo, MessageBoxImage.Question);
 
             // NOTES: serializes ItemsSource
             var itemsSource = grid.Items.Cast<Wrapper1LoadViewModel>().ToList();

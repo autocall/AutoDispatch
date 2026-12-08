@@ -38,6 +38,9 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         /// <summary>
         ///     Gets or sets dialog view model </summary>
+        protected override string LogObject =>
+            Model == null ? null : $"broker {(String.IsNullOrEmpty(Model.Name) ? "new" : Model.Name)} MC# {Model.McNumber} ({Model.EntityId})";
+
         public DatCompanyViewModel Model {
             get { return DataContext as DatCompanyViewModel; }
             set {
@@ -100,7 +103,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
             #region without mc
 
             if (String.IsNullOrEmpty(tbMc.Text) && String.IsNullOrEmpty(tbDot.Text)) {
-                if (MessageBox.Show("please confirm you save the carrier without MC#?", "Add Carrier", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) {
+                if (MessageBoxEx.Show("please confirm you save the carrier without MC#?", "Add Carrier", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) {
                     Model.EntityType = DatCompanyType.Broker;
                     Model.Name = tbLegalName.Text;
 
@@ -124,7 +127,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                     MessageBoxEx.Error(this, "unknown type of carrier: " + tbEntityType.Text);
                     return;
                 }
-                if (MessageBox.Show("please confirm you save the carrier without search by #?", "Find Carrier", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) {
+                if (MessageBoxEx.Show("please confirm you save the carrier without search by #?", "Find Carrier", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) {
                     Model.EntityType = type;
                     Model.Name = tbLegalName.Text;
                     Model.McNumber = DispatchHelper.GetMc(mc);
@@ -281,7 +284,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void BaseDispatchDialog_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
             if (DialogResult != true && Model.HasChanges(this._originViewModel)) {
-                var result = MessageBox.Show("Do you want to save the changes before closing?", "", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
+                var result = MessageBoxEx.Show("Do you want to save the changes before closing?", "", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
                 switch (result) {
                     case MessageBoxResult.Yes:
                         SaveDatCompany(w => SaveCompleted(w));

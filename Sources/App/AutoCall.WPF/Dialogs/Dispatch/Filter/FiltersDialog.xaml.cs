@@ -105,7 +105,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         private void imgDeleteColumn_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) {
             var vm = (FilterColumnViewModel)((FrameworkElement)sender).DataContext;
 
-            if (MessageBox.Show($"Please confirm to delete column '{vm.Column}: {vm.Value}'", "Delete column", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.Cancel) {
+            if (MessageBoxEx.Show($"Please confirm to delete column '{vm.Column}: {vm.Value}'", "Delete column", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.Cancel) {
                 return;
             }
 
@@ -122,7 +122,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         private void btnDeleteFilter_OnClick(object sender, RoutedEventArgs e) {
             var vm = (FilterColumnsViewModel)((FrameworkElement)sender).DataContext;
 
-            if (MessageBox.Show($"Please confirm to delete filter '{vm.Name}'", "Delete filter", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.Cancel) {
+            if (MessageBoxEx.Show($"Please confirm to delete filter '{vm.Name}'", "Delete filter", MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.Cancel) {
                 return;
             }
 
@@ -157,7 +157,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         }
 
         private void btnClose_OnClick(object sender, RoutedEventArgs e) {
-            if (MessageBox.Show("Do you want to save changes?", "Saving", MessageBoxButton.YesNo, MessageBoxImage.Asterisk) == MessageBoxResult.Yes) {
+            if (MessageBoxEx.Show("Do you want to save changes?", "Saving", MessageBoxButton.YesNo, MessageBoxImage.Asterisk) == MessageBoxResult.Yes) {
                 e.Handled = true;
                 btnOk_OnClick(sender, e);
             } else {

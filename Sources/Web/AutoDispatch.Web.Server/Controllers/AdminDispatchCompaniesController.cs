@@ -2,11 +2,14 @@ using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using SkiaSharp;
 using AutoDispatch.Dtos.Data;
 using AutoDispatch.Dtos.Dtos;
 using AutoDispatch.Dtos.Enums;
 using AutoDispatch.Web.Common;
+using AutoDispatch.Web.Common.Extensions;
 using AutoDispatch.Web.Data.Enums;
 using AutoDispatch.Web.Logic;
 using AutoDispatch.Web.Logic.Helpers.Dispatch;
@@ -110,6 +113,7 @@ public class AdminDispatchCompaniesController : BaseController {
             return View("Edit", await FillAsync(model));
         }
 
+        var before = JObject.FromObject(dto);
         DispatchCompanyFormConverter.Apply(model, dto);
         // шаблоны: V1 — binaryString файла, сервис пишет его Encoding.ASCII
         (dto.ConfirmationFile, dto.ConfirmationData) = await ReadTemplateAsync(confirmationFile, dto.ConfirmationFile);
@@ -118,7 +122,9 @@ public class AdminDispatchCompaniesController : BaseController {
 
         using var scope = _l.Scope("admin");
         await Service.SaveAsync(dto, GetUserId());
-        _l.i($"Dispatch company saved: {dto.LegalName} MC# {dto.McNumber} ({dto.EntityId}) by {User.Identity?.Name}");
+        using (_l.Property(AppSettings.LogDetailsProperty, JsonExtension.Serialize(Changes(before, JObject.FromObject(dto))))) {
+            _l.i($"Dispatch company saved: {dto.LegalName} MC# {dto.McNumber} ({dto.EntityId}) by {User.Identity?.Name}");
+        }
         return RedirectAfterPost(IndexUrl);
     }
 
@@ -220,6 +226,42 @@ public class AdminDispatchCompaniesController : BaseController {
             return null;
         }
         return dto;
+    }
+
+    /// <summary>
+    ///     Пароли и токены — в лог только «changed», без значений </summary>
+    private static readonly HashSet<string> SecretFields = [
+        nameof(ActualCompanyDto.SMTP_Password), nameof(ActualCompanyDto.SMTP_SchemePassword), nameof(ActualCompanyDto.BnsfPassword),
+        nameof(ActualCompanyDto.CarrierViewToken), nameof(ActualCompanyDto.BnsfCookies)
+    ];
+
+    /// <summary>
+    ///     Большие поля (логотипы data URL, шаблоны RTF) — «changed» с размером </summary>
+    private static readonly HashSet<string> LargeFields = [
+        nameof(ActualCompanyDto.LogoSmall), nameof(ActualCompanyDto.LogoBig),
+        nameof(ActualCompanyDto.ConfirmationData), nameof(ActualCompanyDto.BOLData), nameof(ActualCompanyDto.InvoiceData)
+    ];
+
+    /// <summary>
+    ///     Изменённые поля компании «Поле: старое -> новое» для записи Dispatch company saved (AI/wiki/logging.md п. 4.7): кто и когда менял
+    ///     SMTP или шаблон, если письма компании перестали уходить </summary>
+    private static Dictionary<string, string> Changes(JObject before, JObject after) {
+        var result = new Dictionary<string, string>();
+        foreach (var property in after.Properties()) {
+            var old = before[property.Name];
+            var @new = property.Value;
+            if (JToken.DeepEquals(old, @new)) continue;
+            result[property.Name] = property.Name switch {
+                _ when SecretFields.Contains(property.Name) => "changed",
+                _ when LargeFields.Contains(property.Name) => $"changed, {Size(old)} -> {Size(@new)} chars",
+                nameof(ActualCompanyDto.Customizes) => $"changed, {(old as JArray)?.Count ?? 0} -> {(@new as JArray)?.Count ?? 0} items",
+                _ => $"{Text(old)} -> {Text(@new)}"
+            };
+        }
+        return result;
+
+        static int Size(JToken token) => token?.Type == JTokenType.String ? ((string)token).Length : 0;
+        static string Text(JToken token) => token == null || token.Type == JTokenType.Null ? "null" : token.ToString(Formatting.None).Truncate(200);
     }
 
     private async Task<DispatchCompanyFormViewModel> FillAsync(DispatchCompanyFormViewModel model) {

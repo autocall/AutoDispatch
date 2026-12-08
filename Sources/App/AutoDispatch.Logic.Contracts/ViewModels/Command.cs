@@ -1,4 +1,5 @@
-﻿using AutoCall.Common.Enums;
+﻿using AutoCall.Common;
+using AutoCall.Common.Enums;
 using AutoCall.Common.Extensions;
 using AutoCall.Common.Loggers;
 using AutoDispatch.Dtos.Enums;
@@ -31,9 +32,14 @@ namespace AutoDispatch.Logic.ViewModels {
         ///     is use in CanExecute </summary>
         public virtual bool CheckBoard { get; set; }
 
+        /// <summary>
+        ///     Имя команды доски для ленты действий (AI/wiki/logging.md п. 1): «Action DeleteConfirmation: load …» </summary>
+        public string Name { get; }
+
         #region [ .ctor ]
 
         public Command(
+            string name,
             DispatchBoardType? dispatchBoardType,
             RoleName myRole, RoleName minRole,
             Action<Wrapper1LoadViewModel> singleExecute,
@@ -42,6 +48,7 @@ namespace AutoDispatch.Logic.ViewModels {
             Predicate<List<Wrapper1LoadViewModel>> multiCanExecute = null,
             RoleName[] extraRoles = null,
             bool checkBoard = true) {
+            this.Name = name.EndsWith("Command") ? name.Substring(0, name.Length - "Command".Length) : name;
             this.DispatchBoardType = dispatchBoardType;
             this.MinRole = minRole;
             this.MyRole = myRole;
@@ -96,6 +103,7 @@ namespace AutoDispatch.Logic.ViewModels {
 
             if (parameter == null) return;
             if (Object.Equals(parameter, "null")) {
+                LogAction(null);
                 SingleExecuteAction(null);
             }
             if (parameter is IList<object>) {
@@ -103,22 +111,35 @@ namespace AutoDispatch.Logic.ViewModels {
                 if (list.Count == 0) return;
                 if (list.All(e => e.Load.BoardType == DispatchBoardType) == false) return;
                 if (list.Count == 1 && SingleExecuteAction != null) {
+                    LogAction(list);
                     SingleExecuteAction(list[0]);
                 } else
                 if (MultiExecuteAction != null) {
+                    LogAction(list);
                     MultiExecuteAction(list);
                 }
             }
 
             if (parameter is Wrapper1LoadViewModel) {
-                if (this.CheckBoard && 
-                    this.DispatchBoardType != null && 
-                    ((Wrapper1LoadViewModel)parameter).Load.BoardType != this.DispatchBoardType) 
+                if (this.CheckBoard &&
+                    this.DispatchBoardType != null &&
+                    ((Wrapper1LoadViewModel)parameter).Load.BoardType != this.DispatchBoardType)
                     return;
                 if (SingleExecuteAction != null) {
+                    LogAction(new List<Wrapper1LoadViewModel> { (Wrapper1LoadViewModel)parameter });
                     SingleExecuteAction((Wrapper1LoadViewModel)parameter);
                 }
             }
+        }
+
+        /// <summary>
+        ///     Лента действий сессии: какую команду меню или панели доски выбрал пользователь и для каких грузов — до вопросов и запросов
+        ///     действия, поэтому видно и отменённое (ответ на вопрос — следующей записью «UI question») </summary>
+        private void LogAction(List<Wrapper1LoadViewModel> wrappers) {
+            var loads = wrappers == null || wrappers.Count == 0 ? "" :
+                ": " + (wrappers.Count == 1 ? "load " : $"loads {wrappers.Count}: ") +
+                String.Join(", ", wrappers.Take(20).Select(w => $"{(w.Load.Index == null ? "new" : w.Load.IndexString)} ({w.Load.EntityId})"));
+            Serilog.Log.ForContext(LogProperties.Scope, LogScopes.Ui).Information("Action {Action}{Loads}", Name, loads);
         }
 
         public event EventHandler CanExecuteChanged;

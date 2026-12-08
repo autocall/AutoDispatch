@@ -1,4 +1,5 @@
 ﻿using System;
+using AutoCall.WPF.Extensions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -167,7 +168,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         // TODO: REMOVE TO ACCOUNT BOARD
         private void CompleteLoadClicked(object sender, RoutedEventArgs e) {
             var load = (LoadViewModel)((FrameworkElement)sender).DataContext;
-            if (MessageBox.Show(String.Format("Do you want to close load?\nLoad# : {0}", load.IndexString), "Close Load",
+            if (MessageBoxEx.Show(String.Format("Do you want to close load?\nLoad# : {0}", load.IndexString), "Close Load",
                     MessageBoxButton.OKCancel, MessageBoxImage.Question) == MessageBoxResult.Cancel) {
                 return;
             }

@@ -292,7 +292,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void DeleteTruck_Clicked(object sender, RoutedEventArgs e) {
             if (gridTrucks.SelectedItem != null) {
-                if (MessageBox.Show("Are you sure you want to delete selected truck?", "Delete truck",
+                if (MessageBoxEx.Show("Are you sure you want to delete selected truck?", "Delete truck",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                     return;
 
@@ -365,7 +365,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void DeleteTrailer_Clicked(object sender, RoutedEventArgs e) {
             if (gridTrailers.SelectedItem != null) {
-                if (MessageBox.Show("Are you sure you want to delete selected Trailer?", "Delete Trailer",
+                if (MessageBoxEx.Show("Are you sure you want to delete selected Trailer?", "Delete Trailer",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                     return;
 
@@ -375,7 +375,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void MoveToHistoryTrailer_Clicked(object sender, RoutedEventArgs e) {
             if (gridTrailers.SelectedItem != null) {
-                if (MessageBox.Show("Are you sure you want to move to history selected Trailer?", "Move to History",
+                if (MessageBoxEx.Show("Are you sure you want to move to history selected Trailer?", "Move to History",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                     return;
 

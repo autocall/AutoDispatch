@@ -66,8 +66,8 @@
 - **Варианты:** (1) Google Cloud Console → APIs & Services → Credentials → ключ → Application restrictions → IP addresses — добавить `3.147.173.23`
   (IP старого сервера оставить, пока работает V1; перезапуск контейнера не нужен); проверка — тот же `curl` с хоста даёт `"status" : "OK"`;
   (2) дописывать `error_message` в текст исключения, чтобы причина была видна в логе.
-- **Решение:** вариант 1 (IP в ограничения ключа), 2026-12-02. Вариант 2 (`error_message` в лог) — решено 2026-12-07, не сделано: в задаче
-  доработки логирования ([[logging]] п. 4.5). Всего 33 ошибки, последняя
+- **Решение:** вариант 1 (IP в ограничения ключа), 2026-12-02. Вариант 2 (`error_message` в лог) — решено 2026-12-07, сделано в коде 2026-12-08
+  (не опубликовано) в задаче доработки логирования ([[logging]] п. 4.5). Всего 33 ошибки, последняя
   2026-12-02 15:04 UTC; после неё до 2026-12-03 05:46 UTC ошибок Distance нет.
 
 ## B3. history-cleanup: ошибка восстановления CommandTimeout скрывает настоящую ошибку
@@ -118,7 +118,7 @@
 
 ## B4. CarrierView UpdateLocation: NullReferenceException на webhook без load
 
-- **Статус:** решено 2026-12-07, не сделано — в задаче доработки логирования ([[logging]] п. 4.4).
+- **Статус:** решено 2026-12-07, сделано в коде 2026-12-08 (не опубликовано) — в задаче доработки логирования ([[logging]] п. 4.4).
 - **Замечено:** 2026-12-02 11:24 UTC, один раз.
 - **Пользователи:** нет (webhook CarrierView, `CarrierViewController.UpdateLocation`).
 - **Симптом в логах:** `UpdateLocation` — `NullReferenceException` в `DispatchService.CarrierViewUpdateLocationAsync` (`DispatchService.Trackers.cs:203`).
@@ -131,7 +131,8 @@
 
 ## B5. Ошибки ExceptionHandler без пользователя и сессии
 
-- **Статус:** решено 2026-12-07, не сделано — в задаче доработки логирования ([[logging]] п. 3).
+- **Статус:** решено 2026-12-07, сделано в коде 2026-12-08 (не опубликовано) — в задаче доработки логирования ([[logging]] п. 3);
+  проверено тестом `23_ActionLog` и на локальном сервере.
 - **Замечено:** 2026-12-02 при разборе B2.
 - **Пользователи:** все запросы, упавшие с 500 «Server error …» (`Api/Dispatch/Helpers/*`, страницы сайта и т.п.).
 - **Симптом в логах:** у записей `ExceptionHandler: error {номер}` пустые UserName и Session — не видно, у кого ошибка, и не собрать ленту
@@ -213,7 +214,21 @@
 
 ## B9. Подпись confirmation затирается следующим сохранением груза из App
 
-- **Статус:** открыт; сначала — логирование сбросов подписи ([[logging]] п. 2), исправление — по его результатам.
+- **Статус:** открыт; логирование сбросов подписи сделано в коде 2026-12-08 ([[logging]] п. 2, не опубликовано); 2026-12-08 воспроизведено руками в App — источник: открытая до подписи карточка груза. **Решено 2026-12-08: пока не исправлять** —
+  после публикации следить по логу; исправлять (вариант выбрать тогда), только если сбросы окажутся массовыми.
+- **Как следить на проде** (после публикации сервера и App): признак B9 — `Confirmation reset` с `appLastModified` раньше `signedAt` (копия App
+  взята до подписи; `appCopyIsOlder: true`). Порядок по сессии из записи сброса: `Dialog EditLoadDialog opened: load N` (время — `ClientTime`
+  в LogEvent, часы ПК пользователя) → `Confirmation signed: load N` (сервер) → `Confirmation reset: load N, SaveLoad(s)` → `Dialog EditLoadDialog
+  closed: OK, load N`. Законные сбросы видны по ленте: перед ними `Action DeleteConfirmation` / `EditLineHaul` / `Unassign`… и
+  `UI question … — Yes`. Счёт по дням (`autodispatch_log`):
+  ```sql
+  SELECT CAST(TimeStamp AS date) d,
+         SUM(CASE WHEN Message LIKE 'Confirmation signed%' THEN 1 ELSE 0 END) signed,
+         SUM(CASE WHEN Message LIKE 'Confirmation reset%' THEN 1 ELSE 0 END) resets,
+         SUM(CASE WHEN Message LIKE 'Confirmation reset%' AND Details LIKE '%"appCopyIsOlder":true%' THEN 1 ELSE 0 END) stale
+  FROM Log WHERE Message LIKE 'Confirmation signed%' OR Message LIKE 'Confirmation reset%'
+  GROUP BY CAST(TimeStamp AS date) ORDER BY d
+  ```
 - **Замечено:** 2026-12-03 21:21:37 UTC — `Load '007fd074-…' is not confirmed` на `/Confirmation/Download/…` через 33 с после
   `Confirmation signed: load 56387` того же груза. Поиск по логу с 2026-12-02 нашёл ещё 5 таких грузов.
 - **Пользователи:** все случаи — грузы lukasz@gta-network.com (номера 56xxx, письма от info@lastpointinc.com). Подписей за период — 85,
@@ -241,6 +256,16 @@
   копией (вероятно, карточка груза, из которой только что отправили confirmation), следующее сохранение возвращает в поля NULL. В V1 —
   так же: `Load_DtoToModel` копирует эти поля (`AutoCall.Logic.BLL/Converters/Dispatch/Load/Load_DtoToModel.cs:137`). Это не регрессия переноса.
   Какая форма App сохранила груз, по логу не определить — успешные сохранения не логируются.
+- **Воспроизведено локально 2026-12-08:** `SaveLoad` копией груза, снятой до подписи, на сервере стирает `ConfirmedDate`, `ConfirmedFile` и
+  `EmailConfirmationSentDate`; новая запись `Confirmation reset` это показывает ([[logging]] «Проверено вживую»).
+- **Воспроизведено руками в App 2026-12-08** (локальный сервер, груз 13131 DDM, сессия `20261208-100031-a80424`): карточка груза
+  (`EditLoadDialog`) открыта в 10:03:12 → карриер подписал на `/Confirmation` в 10:03:43 → в той же карточке изменена заметка и Save в 10:04:30 →
+  `Confirmation reset: load 13131 (…), SaveLoads` (`reset: signature`, `appCopyIsOlder: true`, копия старше на 769 с) → `SaveLoads: loads 1: 13131`
+  → `Dialog EditLoadDialog closed: OK, load 13131`. На доске дата Confirmed пропала. **Источник подтверждён: карточка груза, открытая до подписи,
+  сохраняет груз целиком через `SaveLoads`.** Событие о подписи App получил (доска показала Confirmed), но открытая карточка его не учла.
+  **Контрольный прогон 2026-12-08:** подпись в 10:08:45 → карточка открыта после неё (10:11:29) → Save (`SaveLoads` 10:11:32) — записи
+  `Confirmation reset` нет, `ConfirmedDate` в БД остался. Подпись теряется только при карточке, открытой до подписи. Груз 13131 после проверок
+  возвращён без подписи.
 - **Варианты:**
   1. Сервер в `SaveLoad`/`SaveLoads` не затирает подпись: если в БД `ConfirmedDate` не NULL, а в пришедшем грузе NULL, оставлять значения
      из БД. Исключение — законные сбросы из App (уточнено 2026-12-07, их пять): смена ставки (`EditLineHaulDialog`), удаление файла подписи
@@ -419,7 +444,28 @@
 - **Объём правки:** только App (`CensusOfCompaniesDialog`, `EditBaseLoadControl`, `DispatchCarrierHistoryBoard`, `DispatchActions`), сервер не
   меняется. Отступление от V1 — там ошибки поиска так же молча уходили в лог. Нужна публикация App.
 
+## B12. App: карточка груза зависает при Ctrl+C / Ctrl+V в комментарии
+
+- **Статус:** не разобран; нужен стек UI-потока в момент зависания.
+- **Замечено:** 2026-12-08, ручная проверка на локальном сервере (Windows Server, вход по RDP): копирование и вставка текста в комментарий
+  карточки груза (`EditLoadDialog`, поле — Telerik `RadRichTextBox` с `XamlDataProvider`, `EditContainerLoadControl.xaml:782`) — App
+  перестаёт отвечать, пришлось завершать процесс. Дважды подряд (сессии `20261208-100031-a80424`, `20261208-101001-05d7a5`).
+- **Симптом в логах:** ничего — после `Dialog EditLoadDialog opened` записей нет, нет и `AutoDispatch exited`. Последние записи сессии до сервера
+  не доходят (пачка не отправлена) — они только в локальном файле App.
+- **Пользователи:** только при проверке; жалоб из боя нет. В V1 тот же контрол.
+- **Версии причины (не проверены):** буфер обмена через RDP (`rdpclip`) — вызов буфера обмена в WPF блокируется; вставка форматированного
+  текста в `RadRichTextBox` и цикл через двустороннюю привязку `XamlDataProvider`.
+- **Как разобрать:** воспроизвести и не закрывать App; снять стек процесса (`dotnet-stack report -p <pid>` или дамп `dotnet-dump collect`).
+
 ## Наблюдения (не баги)
+
+- **Сбой сервиса часовых поясов `keeppingin.com` не даёт сохранить груз.** При сохранении груза сервер берёт часовой пояс точек отправления и
+  доставки (`DispatchService.SetTimeZoneOffsetAsync` → `GeocodeService.GetTypedTimeZoneAsync`); при ошибке — `InfoException`, груз не
+  сохраняется, App показывает в окне груза текст ошибки. 2026-12-08 11:00 UTC локально — два раза подряд 502 (Bad Gateway) на новом грузе
+  (`GetTypedTimeZone` + `Dialog EditLoadDialog error shown: Response status code does not indicate success: 502`); через несколько минут
+  тот же запрос — 200. В бою за 2026-12-01…08: 2026-12-03 11:00 — 502, 2026-12-04 17:08–17:09 — два таймаута 10 с. Кратковременные сбои
+  внешнего сервиса; пользователь повторяет Save. Пока редко — правка не нужна; если участится — кэш часовых поясов по точке/дате или
+  повтор запроса.
 
 - **2026-12-07 05:00 — 2026-12-08 05:20 UTC (разбор 2026-12-08).** Ошибок App нет; у сервера — одна вспышка:
   - **17:26:11–21 — `latlng` Brokersnapshot на точке 40.76709, -80.7282** (OH-154, Lisbon, OH). Webhook CarrierView `/Dispatch/UpdateLocation`

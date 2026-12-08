@@ -280,7 +280,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         }
 
         private void DeleteDriver(DriverViewModel model) {
-            if (MessageBox.Show($"Are you sure you want to delete selected driver?\n{model.DisplayName}", "Delete driver",
+            if (MessageBoxEx.Show($"Are you sure you want to delete selected driver?\n{model.DisplayName}", "Delete driver",
               MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                 return;
             this._service.DeleteDriver(model.EntityId,

@@ -106,7 +106,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                 var loaded = Model.AvailablePallets.Count(p => p.Changed);
                 var total = Model.AvailablePallets.Count;
                 if (loaded != total) {
-                    if (MessageBox.Show($"Attention you loaded {loaded} out of {total} pallets!", "", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel) {
+                    if (MessageBoxEx.Show($"Attention you loaded {loaded} out of {total} pallets!", "", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel) {
                         return;
                     }
                 }

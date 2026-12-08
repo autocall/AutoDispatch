@@ -144,7 +144,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void DeleteWarehouse_Clicked(object sender, RoutedEventArgs e) {
             if (gridWarehouses.SelectedItem != null) {
-                if (MessageBox.Show("Are you sure you want to delete selected Warehouse?", "Delete Warehouse",
+                if (MessageBoxEx.Show("Are you sure you want to delete selected Warehouse?", "Delete Warehouse",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                     return;
 

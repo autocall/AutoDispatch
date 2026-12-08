@@ -178,6 +178,7 @@ namespace AutoDispatch.Logic.Managers {
                         EventResponseWrapper result = await _dataService.RequestAsync(request);
                         stopwatch.Stop();
                         EngineRequestEnd?.Invoke(request.Request.Name, result.Size, stopwatch.Elapsed);
+                        StartupLog.Add(request.Request.Name, stopwatch.Elapsed, result.Size);
                         StackLogger.Push($"Request:{request.Request.Name}");
                         if (stopwatch.Elapsed > SlowRequest) {
                             ClientMetrics.SlowRequest();

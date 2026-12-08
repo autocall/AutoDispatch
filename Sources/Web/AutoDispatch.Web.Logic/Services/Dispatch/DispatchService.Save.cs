@@ -734,6 +734,10 @@ public partial class DispatchService {
             entity2.CreatedById = entity.CreatedById;
             entity2.CreatedDate = entity.CreatedDate;
             _saveWithHistory_SpecialUpdate(entity, entity2, userId, keepLocation);
+            if (entity is Load oldLoad && entity2 is Load newLoad) {
+                // до перезаписи LastModifiedDate: у newLoad — дата пришедшей копии (logging.md п. 2, bugs B9)
+                ConfirmationResetLog.Write(oldLoad, newLoad, newLoad.LastModifiedDate, Host.DispatchRequestName);
+            }
             entity = entity2;
             dto.LastModifiedById = entity.LastModifiedById = userId;
             dto.LastModifiedDate = entity.LastModifiedDate = DateTime.UtcNow;

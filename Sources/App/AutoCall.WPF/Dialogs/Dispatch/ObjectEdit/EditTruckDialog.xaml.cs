@@ -81,7 +81,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void btnOk_Clicked(object sender, RoutedEventArgs args) {
             if (DispatchBoardViewModel.Instance.Trucks.Any(e => e.Number.Trim().ToLower() == Model.Number.Trim().ToLower() && e.EntityId != Model.EntityId)) {
-                MessageBox.Show($"Truck Number '{Model.Number}' already exists", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBoxEx.Show($"Truck Number '{Model.Number}' already exists", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 

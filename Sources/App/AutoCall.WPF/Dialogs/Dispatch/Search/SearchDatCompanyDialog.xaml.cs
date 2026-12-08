@@ -52,7 +52,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
             } catch (Exception ex) {
                 _webl.e("SearchDatCompaniesDialog_OnLoaded", ex);
                 gridCompanies.Columns.Clear();
-                MessageBox.Show("an error occurred, reopen the window");
+                MessageBoxEx.Show("an error occurred, reopen the window");
                 _settings.SetDatCompaniesDialogGridView(null);
                 Close();
             }

@@ -509,7 +509,7 @@ namespace AutoCall.WPF.UserControls.Boards {
                     if ((AutoDispatch.Logic.Helpers.DispatchHelper.GetTrailerWrapper(wrapper) is var w) && w.Trailer != null) {
                         this.DispatchActions.ViewTrailerAction(w);
                     } else if (wrapper.Warehouse != null) {
-                        MessageBox.Show("this cargo is in the warehouse\nuse context menu to load into trailer or to move to accounting");
+                        MessageBoxEx.Show("this cargo is in the warehouse\nuse context menu to load into trailer or to move to accounting");
                     } else {
                         this.DispatchActions.EditLoadAction(wrapper);
                     }

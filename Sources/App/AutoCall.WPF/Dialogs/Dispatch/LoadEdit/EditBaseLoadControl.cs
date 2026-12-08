@@ -733,7 +733,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch.UserControls {
 
         private bool CheckPalletised(LoadViewModel load) {
             if (load.Pallets != null) return true;
-            if (MessageBox.Show("it this load palletised?", "Split Load", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) {
+            if (MessageBoxEx.Show("it this load palletised?", "Split Load", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) {
                 MessageBoxEx.Warning("Please enter pallet count!");
                 return false;
             } else {

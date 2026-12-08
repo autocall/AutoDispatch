@@ -56,7 +56,7 @@ public class ApiDispatchController : ApiBaseController {
 
     /// <summary>
     ///     Метрики: время и исход каждого запроса (ошибка — кроме InfoException); дольше DispatchSlowRequest — warning с именем метода;
-    ///     успешный изменяющий запрос — пользователь в ActiveUsers и запуск App в ActiveSessions </summary>
+    ///     успешный изменяющий запрос — пользователь в ActiveUsers и запуск App в ActiveSessions, запись Information с объектом запроса </summary>
     private async Task<EventResponse> InvokeAsync(EventRequest wrapper) {
         var stopwatch = Stopwatch.StartNew();
         var failed = false;
@@ -75,9 +75,12 @@ public class ApiDispatchController : ApiBaseController {
                 throw new AccessDeniedException();
             }
             Host.DispatchCompanyId = await Service.GetCompanyIdByUserIdAsync(userId);
+            Host.DispatchRequestName = handler.Name;
             var data = await handler.Invoke(Service, wrapper.Data);
             if (handler.IsChange) {
                 _metrics.AddUserSession(MetricTypeEnum.ActiveUsers, MetricTypeEnum.ActiveSessions, userId, GetAppSession());
+                // лента действий пользователя (AI/wiki/logging.md п. 1): UserName и Session — колонки записи из контекста запроса
+                _l.i(DispatchRequestDescriber.Describe(handler.Name, wrapper.Data, data));
             }
             return new EventResponse { Status = ResponseStatus.Success, Data = data };
         } catch (Exception e) {

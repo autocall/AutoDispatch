@@ -1,11 +1,60 @@
 # logging
 
-Доработка логирования AutoDispatch — открытая задача (решено 2026-12-02, дополнено 2026-12-07), делается в ближайшее время: действия
+Доработка логирования AutoDispatch (решено 2026-12-02, дополнено 2026-12-07, сделано в коде 2026-12-08): действия
 пользователей App, каждый сброс подписи confirmation (для [[bugs]] B9), пользователь и сессия в ошибках сервера ([[bugs]] B5) и семь
 дополнительных записей (п. 4): номер объекта в окнах, время старта App, размер ответа, webhook CarrierView, причина отказа Google, перевод
 в Waiting, изменения Dispatch Companies.
 
-**Статус:** не сделано. Меняется только логирование — поведение App и сервера то же. Эталон устройства логов — AutoCall V3 `AI/wiki/logging.md`.
+**Статус:** сделано в коде 2026-12-08, **сервер и App не опубликованы**. Меняется только логирование — поведение App и сервера то же
+(кроме webhook CarrierView без `load`: вместо исключения — Warning, ответ прежний). Эталон устройства логов — AutoCall V3 `AI/wiki/logging.md`.
+
+**Как сделано (2026-12-08):**
+
+| Пункт | Где в коде | Запись |
+|---|---|---|
+| 1, сервер | `ApiDispatchController.InvokeAsync` + `DispatchRequestDescriber` (switch по типу данных запроса, у груза номер — из ответа) | Information `SaveLoad: load 56329 ({Id}), created\|updated[, invoice]`, `SaveLoads: loads N: …`, `FileSave: {имя} of {Id}, N bytes`, `LocationTrailerChanged: trailer {Id}, lat, lng` …; методы без описания — только имя |
+| 1, App | `MessageBoxEx` (как V3), `BaseDispatchDialog.OnSourceInitialized/OnClosed`, `CensusOfCompaniesDialog`, `MainWindow` — scope `ui` | `UI info\|alert\|warning\|error: …`, `UI question: … — Yes\|No`; `Dialog X opened` / `closed: OK\|Cancel\|closed`; ошибка сохранения в самом окне — Warning `Dialog X error shown: …`; `Board X opened` (вкладки RadDocking), `Map opened from main window`, `Settings opened/saved`, `Scan scheme/bill opened`, `Broker/Carrier company selected`, `Reset columns` |
+| 2 | `ConfirmationResetLog.Write` — из `SaveWithHistoryAsync` (после `_saveWithHistory_SpecialUpdate`) и двух мест Undo; имя метода — `ServicesHost.DispatchRequestName` (ставит `ApiDispatchController`), нет — `server` | Warning `Confirmation reset: load N ({Id}), {метод}`, Details: `reset`, `signedAt`, `sinceSigned`, `sentAt`, `dbLastModified`, `appLastModified`, `appCopyOlderSeconds`, `appCopyIsOlder` (допуск 1 с), `changed` |
+| 3 | `ExceptionHandler` — UserName, Session, RequestPath, ClientRequestId через `LogContext` | у `ExceptionHandler: error …` заполнены колонки |
+| 4.1 | `LogObject` в `EditLoadDialog`, `EditCarrierDialog`, `EditBrokerDialog` | `Dialog EditLoadDialog opened: load 56329 ({Id})` / `load new` |
+| 4.2 | `StartupLog` (App, `AutoDispatch.Logic/Managers`): `Begin` в `MainWindow_Loaded`, запросы из `EngineManager` и `Api/ActualCompany`, `Complete` в `CheckLoadCompleted` | Information (scope `dispatch`) `Startup: boards ready in N s`, Details — `[{name, seconds, size}]`. Запись `Accounting loads ready` — когда доски ACCOUNTING станут грузиться в фоне |
+| 4.3 | `EngineDataService.PostEventAsync` → `EventResponseWrapper.Size` | размер после распаковки в `Slow request` и в записи старта |
+| 4.4 | `CarrierViewController` (`[EnableBodyBuffering]` — resource filter до привязки модели), `CarrierViewUpdateLocationAsync` | Warning `UpdateLocation: request without load` с сырым телом в Details; Warning `UpdateLocation: load N ({Id}) has no carrier, tracker {id} is still active` |
+| 4.5 | `GeocodeService.GeDistanceAsync` | `Request distance: REQUEST_DENIED — {error_message}` |
+| 4.6 | `LoadSetWaitingStatusAsync` | Information `LoadWaiting: N loads → Waiting: 56301: AtPickUp → Waiting1, …` |
+| 4.7 | `AdminDispatchCompaniesController.Save` — `Changes` по JSON до и после формы | Details `{поле: "старое -> новое"}`; пароли, токены, `BnsfCookies` — `changed`; логотипы и RTF — `changed, N -> M chars`; Customizes — число элементов |
+
+**Проверено 2026-12-08:** сервер — `dotnet build` без ошибок; тест `23_ActionLog` (описатель запросов, UserName/Session в ExceptionHandler, запись
+сброса подписи) и весь набор — 104 из 104 против локального сервера на копии БД; в `autodispatch_log_local` после прогона — `SaveLoads: loads 2: Z…`,
+`SaveYard`, `LocationTrailerChanged`, у `ExceptionHandler: error …` заполнен UserName. App — MSBuild без ошибок; в UI не проверялось — после
+публикации посмотреть ленту одной сессии на `/Admin/Logs` (фильтр Session).
+
+**Проверено вживую 2026-12-08** (сервер в Debug на копии БД, запросы — временной консольной программой):
+- **П. 2:** груз 9083 подписан через SQL (как подпись на сайте), затем `SaveLoad` его старой копией из снимка истории — подпись стёрта (B9
+  воспроизведён), Warning `Confirmation reset: load 9083 (…), SaveLoad`, в деталях `reset: signature, sent date`, `appCopyIsOlder: true`,
+  `changed` — три поля. Снова подпись и `UndoApply` — `Confirmation reset: …, UndoApply`, `appCopyIsOlder: false`. Груз вернулся в исходное состояние.
+- **П. 3:** `ExtractLoadFromPdf` с испорченным PDF → `ExceptionHandler: error …` с UserName, Session (из `X-Request-Id`) и RequestPath.
+- **П. 4.4:** `/Dispatch/UpdateLocation` с телами `{}`, без `load` и не-JSON → три Warning `UpdateLocation: request without load` с телом в Details,
+  ответ `{"success":false,"error":"Request without load"}`.
+- **П. 4.2:** запуск App на копии DDM — `Startup: boards ready in 15.7 s`; в деталях время и размер каждого запроса (`LoadLoads` 1.9 с, 25 МБ).
+- **App (ручной прогон, сессия `20261208-092703-b3a2fd`):** старт, переключения досок, `Dialog EditLoadDialog opened: load 9087 (…)`,
+  `DetailsCarrierDialog`, `UI error: pick-up date must less than delivery date …`, Settings, карта, выход — одной сессией и вперемешку с
+  серверными `SaveLoads`/`DeleteLoads`. Записи App приходят пачками раз в ~30 с: `TimeStamp` — время пачки, порядок действий — по `ClientTime`
+  (в `LogEvent.Properties`). Найдено и исправлено: окно груза немодальное, `DialogResult` нет — всегда писалось `closed`; теперь `OK`/`Cancel`
+  по `Ok` окна (`LogResult`), и в `closed` — номер груза (у нового он есть только после сохранения). **Не писались:** вопросы Delete Load,
+  Delete Confirmation, Delete BOL и ещё ~90 мест — прямой `MessageBox.Show`, а не `MessageBoxEx`; сами команды меню доски (отменённая
+  команда не оставляла следа) — **сделано 2026-12-08**, см. п. 1 «Дополнено».
+- **App, второй прогон (после пересборки):** окна карриера и брокера (`EditCarrierDialog opened: carrier CUBA TRANS INC MC# 960317 (…)`,
+  `closed: OK` после `SaveDatCompany`), Census, `Settings saved`. Команды меню и вопросы: `Action DeleteConfirmation: load 13167 (…)` →
+  `UI question: Delete confirmation: Are you sure you want to delete confirmation? — No`; так же `DeleteBOL` (13164) и `DeleteLoad` (13177).
+  Ответ в записи был в кавычках (`"No"`) — исправлено (`{Answer:l}`). В выводе `sqlcmd` в консоль «—» и «→» выглядят как «-» и пропуск, в БД
+  символы на месте (nvarchar).
+- **П. 4.6:** груз 22 (доска Carrier) переведён через SQL в AtPickUp три часа назад → задача в 10:53:20 — `LoadWaiting: 1 loads → Waiting:
+  22: AtPickUp → Waiting1`; груз возвращён в исходное состояние (снимок истории Waiting у него остался).
+- Не проверялось: п. 4.5 (Google локально не отказывает), 4.7 (форма — вручную), сообщения App только с кнопкой OK (`UI message`).
+- **Артефакт теста:** `22_HistoryCleanup` вставляет событие типа BookedLoad со снимком `0x00` в компанию DDM; открытый под DDM App получает его,
+  сервер падает в `EventNotificationAsync` (NRE в `LoadCompanyNames.cs:23`), App пишет `_engine_EventReceived: Object reference…`. В бою не бывает
+  (такой ошибки в `autodispatch_log` нет); при прогоне тестов App под DDM не держать открытым.
 
 ## 1. Действия пользователей (решено 2026-12-02)
 
@@ -16,6 +65,14 @@
 - **App (scope `ui`):** все `MessageBoxEx`, открытие и закрытие окон `BaseDispatchDialog` (`Dialog {тип} opened` / `closed: OK|Cancel`), переключения
   главного окна. Окна груза, карриера и брокера — с номером объекта (п. 4.1).
 - Итог — лента одной сессии на `/Admin/Logs` (фильтр Session). Для B9 она показывает, из какого окна ушло сохранение, стёршее подпись.
+- **Дополнено 2026-12-08 (сделано в коде, не опубликовано):**
+  - `MessageBoxEx.Show` — замена `MessageBox.Show` с теми же параметрами; все 92 прямых вызова в `AutoCall.WPF` заменены (закомментированные
+    и WinForms-софтфон `AutoPhoneV2` — нет). Только OK — `UI message|warning|error: {Caption}: {Text}` до показа; с выбором —
+    `UI question: {Caption}: {Text} — {Answer}` после ответа.
+  - Команды меню и панели доски (`Command.Execute`, 82 команды `DispatchCommands`, имя — `nameof` без reflection): `Action {Команда}: load {номер}
+    ({Id})` или `loads N: …` (до 20) — до вопросов и запросов команды, поэтому видна и отменённая (`Action DeleteConfirmation: load 13131 (…)`,
+    следом `UI question: Delete confirmation: Are you sure… — No`). Двойной щелчок по ячейке доски идёт мимо `Command` — его видно по
+    открытому окну.
 
 ## 2. Сбросы подписи confirmation — для B9 (решено 2026-12-07)
 

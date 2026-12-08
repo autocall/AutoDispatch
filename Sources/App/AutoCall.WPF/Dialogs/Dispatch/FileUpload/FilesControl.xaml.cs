@@ -205,7 +205,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch.UserControls {
                         process.Start();
                         if (_parentIsEnabled) {
                             process.Exited += async (sender, e) => {
-                                if (MessageBox.Show("Do you want to save the file?", "Saving", MessageBoxButton.YesNo) == MessageBoxResult.Yes) {
+                                if (MessageBoxEx.Show("Do you want to save the file?", "Saving", MessageBoxButton.YesNo) == MessageBoxResult.Yes) {
                                     await this.Dispatcher.InvokeAsync(() => {
                                         FileSave(fullPath);
                                     });
@@ -326,7 +326,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch.UserControls {
 
         private void CommandDeleteFileExecuted(object sender, ExecutedRoutedEventArgs e) {
             if (filesListBox.SelectedItem != null) {
-                if (MessageBox.Show(
+                if (MessageBoxEx.Show(
                         $"Are you sure you want to delete '{((FileViewModel)filesListBox.SelectedItem).Name}'?", "",
                         MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                     FileDelete((FileViewModel)filesListBox.SelectedItem);

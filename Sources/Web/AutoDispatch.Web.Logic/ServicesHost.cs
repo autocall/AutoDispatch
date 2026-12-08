@@ -40,6 +40,10 @@ public class ServicesHost {
     ///     Компания пользователя App в запросе Api/Dispatch/Request (аудит D1): сервисы dispatch отказывают в записях других компаний.
     ///     null — серверный вызов (webhook, задачи, админка сайта), без проверки </summary>
     public Guid? DispatchCompanyId { get; set; }
+    /// <summary>
+    ///     Метод IDispatchService запроса Api/Dispatch/Request — для записей, сделанных глубоко в сохранении (Confirmation reset,
+    ///     AI/wiki/logging.md п. 2); null — серверный вызов </summary>
+    public string DispatchRequestName { get; set; }
     public IServiceProvider ServiceProvider { get; }
 
     public ServicesHost(UnitOfWork unitOfWork, IMapper mapper, IServiceProvider serviceProvider) {

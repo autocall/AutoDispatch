@@ -1244,3 +1244,42 @@ PA51SUV: `LoadLoads` 9,9 / 15,5 / 6,5 с вместо 63–122 с; три дру
 `latlng` — разовый сбой Brokersnapshot 2026-12-07 17:26 (10 с): webhook CarrierView обновил положение трака, 5 открытых App lukasz и webhook
 запросили адрес одной точки параллельно; в 17:33 адрес получен. Исправлена запись 2026-12-07 («при каждом старте» — неверно). Кандидат —
 объединять одинаковые одиночные запросы адреса. Других ошибок за сутки нет — [[bugs]] «Наблюдения».
+
+## [2026-12-08] code | доработка логирования — сделано в коде, не опубликовано
+Все пункты [[logging]]: лента действий сервера (`DispatchRequestDescriber` в `ApiDispatchController`), App — `MessageBoxEx`, окна `BaseDispatchDialog`
+(с объектом у окон груза, карриера, брокера), главное окно; `Confirmation reset` (`ConfirmationResetLog`, сохранение и Undo, метод —
+`ServicesHost.DispatchRequestName`); UserName и Session в `ExceptionHandler` ([[bugs]] B5); `Startup: boards ready` (`StartupLog`), размер ответа в
+`Slow request`; webhook CarrierView без `load` — Warning с сырым телом ([[bugs]] B4), позиции по грузу без карриера; `error_message` Google ([[bugs]] B2);
+`LoadWaiting`; изменённые поля Dispatch Companies. Сверх задачи: ошибка сохранения, показанная в самом окне (`Dialog X error shown`), и выбор
+компании в главном окне. Тест `23_ActionLog`, весь набор 104/104 против локального сервера, App собирается MSBuild. Публикация — по решению пользователя.
+
+## [2026-12-08] test | доработка логирования — проверка на локальном сервере
+Сервер в Debug на копии БД: тесты 104/104; вживую проверены п. 2 (сброс подписи при SaveLoad старой копией — B9 воспроизведён — и при Undo),
+п. 3 (Session в ExceptionHandler), п. 4.4 (webhook без load), п. 4.2 (старт App 15.7 с). Найден артефакт теста 22_HistoryCleanup (событие со
+снимком 0x00 роняет EventNotificationAsync у открытого App DDM). Обновлены logging («Проверено вживую»), bugs (B9).
+
+## [2026-12-08] test | доработка логирования — ручная проверка App
+Лента сессии App в порядке (порядок — по ClientTime, TimeStamp — время пачки). Окно груза писало `closed` вместо OK/Cancel (немодальное) —
+исправлено (`LogResult`, номер груза в `closed`). Вопрос удаления груза не пишется: ~97 прямых `MessageBox.Show` в обход `MessageBoxEx`. logging обновлён.
+
+## [2026-12-08] test | B9 воспроизведён руками в App
+Локальный сервер, груз 13131: карточка открыта до подписи → подпись на /Confirmation → Save в той же карточке → `Confirmation reset … SaveLoads`
+(`appCopyIsOlder: true`), дата Confirmed пропала. Источник B9 — карточка груза, открытая до подписи. Обновлён bugs (B9).
+
+## [2026-12-08] test | B9 контрольный прогон; новый B12
+Карточка, открытая после подписи, подпись не стирает — B9 только при карточке, открытой до подписи. Груз 13131 возвращён без подписи.
+Новый B12 — зависание карточки груза при Ctrl+C/Ctrl+V в комментарии (не разобран, нужен стек). Обновлены bugs, index.
+
+## [2026-12-08] code | лента App: MessageBoxEx.Show и команды доски; B9 — следить по логу
+`MessageBox.Show` → `MessageBoxEx.Show` (92 вызова, вопрос с ответом в лог); `Command.Execute` пишет `Action {Команда}: load …` (82 команды, имя
+через nameof). App собирается (0 ошибок CS), в UI не проверено. B9 решено пока не исправлять — следить по `Confirmation reset` после публикации,
+SQL-счёт в bugs. Обновлены logging (п. 1 «Дополнено»), bugs (B9).
+
+## [2026-12-08] test | лента App: команды и вопросы проверены; п. 4.6 проверен
+`Action DeleteConfirmation/DeleteBOL/DeleteLoad` + `UI question … — No` записаны; кавычки вокруг ответа убраны. LoadWaiting: груз 22 переведён
+задачей в Waiting1, запись есть, груз возвращён. Осталось руками: п. 4.7, сообщения только с OK. logging обновлён.
+
+## [2026-12-08] test | п. 4.7 проверен; новый груз — сбой keeppingin 502
+Dispatch Companies: `workEmail` «старое -> новое», `smtP_Password` — «changed». Новый груз на Carrier Dispatch: лента `Action CreateLoad` →
+окно → `UI alert`/`UI error` проверок формы → `Dialog EditLoadDialog error shown: … 502` — сервис часовых поясов keeppingin.com кратковременно
+недоступен (повтор — 200). В бою 3 таких сбоя за неделю. Записано в bugs «Наблюдения».

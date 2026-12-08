@@ -1,5 +1,7 @@
 using System.Net;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Diagnostics;
+using Serilog.Context;
 using AutoDispatch.Web.Common;
 using AutoDispatch.Web.Common.Exceptions;
 using AutoDispatch.Web.Common.Extensions;
@@ -15,7 +17,16 @@ public class ExceptionHandler : IExceptionHandler {
         var e = exception.GetBaseException();
         var number = Guid.NewGuid().ToString("N")[..8];
         if (e is InfoException == false) {
-            _l.e($"ExceptionHandler: error {number}", exception);
+            // обработчик стоит раньше RequestContextMiddleware (Program.cs), к записи ошибки свойства запроса уже сняты — ставим их здесь (bugs B5)
+            var user = httpContext.User;
+            var userName = user?.Identity?.IsAuthenticated == true ? user.FindFirst(ClaimTypes.Email)?.Value ?? user.Identity.Name : null;
+            var requestId = httpContext.Request.Headers["X-Request-Id"].ToString().Truncate(64);
+            using (LogContext.PushProperty("RequestPath", httpContext.Request.Path.Value))
+            using (LogContext.PushProperty("UserName", userName))
+            using (LogContext.PushProperty(AppSettings.LogSessionProperty, RequestContextMiddleware.SessionOf(requestId)))
+            using (LogContext.PushProperty("ClientRequestId", requestId.Length > 0 ? requestId : null)) {
+                _l.e($"ExceptionHandler: error {number}", exception);
+            }
         }
         var (status, error) = e switch {
             InfoException => (HttpStatusCode.BadRequest, e.Message),

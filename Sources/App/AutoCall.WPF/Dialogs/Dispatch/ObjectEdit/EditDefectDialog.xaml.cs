@@ -113,7 +113,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         #endregion [ .ctor ]
 
         private void DeleteFile_OnClick(object sender, RoutedEventArgs e) {
-            if (MessageBox.Show("Please confirm to delete defect", "Delete Defect", MessageBoxButton.OKCancel) == MessageBoxResult.Cancel) {
+            if (MessageBoxEx.Show("Please confirm to delete defect", "Delete Defect", MessageBoxButton.OKCancel) == MessageBoxResult.Cancel) {
                 return;
             }
 
@@ -202,7 +202,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         }
 
         private void btnDelete_Clicked(object sender, RoutedEventArgs e) {
-            if (MessageBox.Show("Please confirm to delete defect", "Delete Defect", MessageBoxButton.OKCancel) == MessageBoxResult.Cancel) {
+            if (MessageBoxEx.Show("Please confirm to delete defect", "Delete Defect", MessageBoxButton.OKCancel) == MessageBoxResult.Cancel) {
                 return;
             }
             _service.DeleteDefect(Model.EntityId, async (w) => {

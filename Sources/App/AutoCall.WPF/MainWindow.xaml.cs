@@ -152,10 +152,19 @@ namespace AutoCall.WPF {
             // после входа есть токен: логи Information+ и метрики App уходят на сервер (как AutoCall V3)
             _serverLog.Attach(_logsApi);
             _metrics.Start();
+            StartupLog.Begin();
 
             Initialize();
             InitializeBoards();
+            // переключение досок (вкладки RadDocking) — в ленту действий сессии (AI/wiki/logging.md п. 1)
+            gridBoards.ActivePaneChanged += (s, args) => {
+                if (args.NewPane is Board board) {
+                    UiLogger.Information("Board {Board} opened", board.BoardType.GetDescription());
+                }
+            };
         }
+
+        private static Serilog.ILogger UiLogger => Serilog.Log.ForContext(LogProperties.Scope, LogScopes.Ui);
 
         /// <summary>
         ///     Loading boards settings </summary>
@@ -277,7 +286,9 @@ namespace AutoCall.WPF {
             #region ********************* Init dispatch board *********************
 
             // Gets list of actual companies
+            var actualCompaniesWatch = Stopwatch.StartNew();
             var result = await _actualCompanyDataService.SearchActualCompaniesAsync(new SearchActualCompaniesRequest());
+            StartupLog.Add("Api/ActualCompany", actualCompaniesWatch.Elapsed, null);
             if (result == null) {
                 MessageBoxEx.Error(this, "Dispatch Company was not found");
                 Environment.Exit(0);
@@ -404,23 +415,26 @@ namespace AutoCall.WPF {
         private bool _skipSavingColumns;
 
         private void btnResetColumns_Click(object sender, RoutedEventArgs e) {
-            if (MessageBox.Show("The settings of the columns will be reseted\nThe application will be closed\nPlease confirm the operation", "Reset Settings", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) {
+            if (MessageBoxEx.Show("The settings of the columns will be reseted\nThe application will be closed\nPlease confirm the operation", "Reset Settings", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.OK) {
+                UiLogger.Information("Reset columns: App will be closed");
                 // V1 сначала брал дефолтные колонки и фильтры компании с сервера (GetDefaultColumnSettings/GetDefaultFilterSettings);
                 // дефолты компании не перенесены (решено 2026-11-17, AI/wiki/user-settings.md) — сброс обычным способом, как V1 без дефолтов
                 _resetColumns = true;
-                MessageBox.Show("Settings was updated. Please restart application", "Restarting", MessageBoxButton.OK, MessageBoxImage.Asterisk);
+                MessageBoxEx.Show("Settings was updated. Please restart application", "Restarting", MessageBoxButton.OK, MessageBoxImage.Asterisk);
                 Close();
             }
         }
 
         private void Map_Onclicked(object sender, RoutedEventArgs e) {
             // V1: MapRouteDialog без точек (Dispatch/RouteLocation2) — пустая карта /Map сервера
+            UiLogger.Information("Map opened from main window");
             _ = MapRouteHelper.OpenAsync();
         }
 
         /// <summary>
         ///     Настройки софтфона (вкладка Call Services) </summary>
         private void btnSettings_Click(object sender, RoutedEventArgs e) {
+            UiLogger.Information("Settings opened");
             var dlg = new SettingsDialog(_manager);
             dlg.ShowOne();
             dlg.OnSaveSettings += SettingsDialog_Saved;
@@ -429,6 +443,7 @@ namespace AutoCall.WPF {
         /// <summary>
         ///     On Saved Setting dialog </summary>
         private void SettingsDialog_Saved(object sender, EventArgs e) {
+            UiLogger.Information("Settings saved");
             Hangup_Clicked(sender, new RoutedEventArgs());
             _settings.SaveSettings();
             ((SettingsDialog)sender).OnSaveSettings -= SettingsDialog_Saved;
@@ -457,6 +472,7 @@ namespace AutoCall.WPF {
                 .Cast<ActualCompanyViewModel>()
                 .FirstOrDefault(e => String.IsNullOrEmpty(e.SMTP_SchemeEmail) == false);
             if (company != null) {
+                UiLogger.Information("Scan scheme opened");
                 var dlg = new ScanSchemeSendDialog(company);
                 dlg.ShowDialog();
             }
@@ -467,6 +483,7 @@ namespace AutoCall.WPF {
                 .Cast<ActualCompanyViewModel>()
                 .FirstOrDefault(e => String.IsNullOrEmpty(e.SMTP_SchemeEmail) == false);
             if (company != null) {
+                UiLogger.Information("Scan bill opened");
                 var dlg = new ScannerDialog();
                 dlg.Model.OkContent = "Open in Paint";
                 if (dlg.ShowDialog() == true) {
@@ -503,11 +520,15 @@ namespace AutoCall.WPF {
         #region [ Select actual company ]
 
         private void BrokerCompany_OnClicked(object sender, SelectionChangedEventArgs e) {
-            SelectBrokerCompany((ActualCompanyViewModel)((RadComboBox)sender).SelectedItem);
+            var company = (ActualCompanyViewModel)((RadComboBox)sender).SelectedItem;
+            UiLogger.Information("Broker company selected: {Company}", company?.LegalName);
+            SelectBrokerCompany(company);
         }
 
         private void CarrierCompany_OnClicked(object sender, SelectionChangedEventArgs e) {
-            SelectCarrierCompany((ActualCompanyViewModel)((RadComboBox)sender).SelectedItem);
+            var company = (ActualCompanyViewModel)((RadComboBox)sender).SelectedItem;
+            UiLogger.Information("Carrier company selected: {Company}", company?.LegalName);
+            SelectCarrierCompany(company);
         }
 
         private void SelectBrokerCompany(ActualCompanyViewModel company) {

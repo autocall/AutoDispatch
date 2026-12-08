@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using AutoCall.Common;
 using AutoCall.Common.Loggers;
 using AutoDispatch.Dtos.Enums;
 using AutoDispatch.Logic.Services;
@@ -27,7 +29,29 @@ namespace AutoCall.WPF.Dialogs {
             var rand = new Random();
             this.Left += rand.Next(50);
             this.Top += rand.Next(50);
+
+            // лента действий сессии (AI/wiki/logging.md п. 1): какое окно открыто; у окон груза, карриера и брокера — с объектом (п. 4.1)
+            var what = LogObject;
+            UiLogger.Information("Dialog {Dialog} opened{Object}", GetType().Name, what == null ? "" : $": {what}");
         }
+
+        protected override void OnClosed(EventArgs e) {
+            base.OnClosed(e);
+            var result = LogResult;
+            var what = LogObject;
+            UiLogger.Information("Dialog {Dialog} closed: {Result}{Object}", GetType().Name, result == true ? "OK" : result == false ? "Cancel" : "closed",
+                what == null ? "" : $", {what}");
+        }
+
+        /// <summary>
+        ///     Объект окна для записей «Dialog … opened / closed» (номер и Id); null — без объекта </summary>
+        protected virtual string LogObject => null;
+
+        /// <summary>
+        ///     Итог окна для записи «Dialog … closed»: немодальные окна (Show) DialogResult не имеют — переопределяют </summary>
+        protected virtual bool? LogResult => DialogResult;
+
+        private static Serilog.ILogger UiLogger => Serilog.Log.ForContext(LogProperties.Scope, LogScopes.Ui);
 
         public virtual void BusyStart(string message = null) {
             ProgressBar.Visibility = Visibility.Visible;
@@ -61,6 +85,7 @@ namespace AutoCall.WPF.Dialogs {
                 ErrorTextBlock.Visibility = Visibility.Visible;
                 _errors.Add(wrapper.MessageError);
                 ErrorTextBlock.Text = String.Join("\n", _errors);
+                LogErrorShown(wrapper.MessageError);
             }
         }
 
@@ -83,7 +108,14 @@ namespace AutoCall.WPF.Dialogs {
                     _errors.Add(wrapper2.MessageError);
                 }
                 ErrorTextBlock.Text = String.Join("\n", _errors);
+                LogErrorShown(String.Join("; ", new[] { wrapper1.MessageError, wrapper2.MessageError }.Where(m => m != null)));
             }
+        }
+
+        /// <summary>
+        ///     Ошибка сохранения, показанная в самом окне (не MessageBoxEx) — тоже то, что видел пользователь </summary>
+        private void LogErrorShown(string message) {
+            UiLogger.Warning("Dialog {Dialog} error shown: {Message}", GetType().Name, message);
         }
     }
 }

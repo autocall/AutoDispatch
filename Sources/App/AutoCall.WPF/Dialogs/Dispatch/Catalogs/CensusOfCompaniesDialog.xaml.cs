@@ -39,6 +39,18 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         /// <summary>
         ///     Constructor </summary>
+        // окно не BaseDispatchDialog — открытие и закрытие пишутся здесь, тем же форматом (AI/wiki/logging.md п. 1)
+        protected override void OnSourceInitialized(EventArgs e) {
+            base.OnSourceInitialized(e);
+            Serilog.Log.ForContext(LogProperties.Scope, LogScopes.Ui).Information("Dialog {Dialog} opened", GetType().Name);
+        }
+
+        protected override void OnClosed(EventArgs e) {
+            base.OnClosed(e);
+            Serilog.Log.ForContext(LogProperties.Scope, LogScopes.Ui)
+                .Information("Dialog {Dialog} closed: {Result}", GetType().Name, DialogResult == true ? "OK" : DialogResult == false ? "Cancel" : "closed");
+        }
+
         public CensusOfCompaniesDialog(DatCompanyType companyType, IMapper mapper, SettingsService settings,
             ActualCompanyViewModel company, List<DatCompanyViewModel> datCompanies) {
             _mapper = mapper;

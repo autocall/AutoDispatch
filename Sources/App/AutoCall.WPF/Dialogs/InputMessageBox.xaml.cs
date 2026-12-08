@@ -1,4 +1,5 @@
 ﻿using System;
+using AutoCall.WPF.Extensions;
 using System.Windows;
 
 namespace AutoCall.WPF.Dialogs {
@@ -19,7 +20,7 @@ namespace AutoCall.WPF.Dialogs {
 
         private void OnCancelButtonClicked(object sender, RoutedEventArgs e) {
             if (String.IsNullOrEmpty(tbText.Text)) {
-                MessageBox.Show("Please enter text");
+                MessageBoxEx.Show("Please enter text");
                 return;
             }
             this.DialogResult = false;

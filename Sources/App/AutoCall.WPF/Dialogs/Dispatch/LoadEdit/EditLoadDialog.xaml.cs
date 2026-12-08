@@ -57,6 +57,12 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
             set { DataContext = value; }
         }
 
+        protected override string LogObject =>
+            Model?.Load == null ? null : $"load {(Model.Load.Index == null ? "new" : Model.Load.IndexString)} ({Model.Load.EntityId})";
+
+        // окно немодальное (Show): сохранено — Ok = true
+        protected override bool? LogResult => Ok;
+
         /// <summary>
         ///     Using if owner edits ActualCompany </summary>
         private Guid? _originActualCompanyId = null;
@@ -83,7 +89,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void Delete_MouseLeftButtonUp(object sender, MouseButtonEventArgs args) {
             var load = ((WrapperLoadViewModel)((Image)sender).DataContext).Load;
-            if (MessageBox.Show($"Are you sure you want to delete load '{load.IndexString}'", "Delete load",
+            if (MessageBoxEx.Show($"Are you sure you want to delete load '{load.IndexString}'", "Delete load",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                 return;
             load.IsDeleted = true;
@@ -399,7 +405,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
             LoadViewModel exists;
             if (String.IsNullOrEmpty(Model.Load.RecordId) == false && (exists = DispatchBoardViewModel.Instance.Loads.FirstOrDefault(l => Model.Load.EntityId != l.EntityId && Model.Load.EntityId != l.ParentId && l.RecordId == Model.Load.RecordId && l.ActualCompanyId == Model.Load.ActualCompanyId)) != null) {
-                MessageBox.Show($"Pro# '{Model.Load.RecordId}' already exists\nLoad#: {exists.IndexString}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBoxEx.Show($"Pro# '{Model.Load.RecordId}' already exists\nLoad#: {exists.IndexString}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 
@@ -434,7 +440,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                     }
                 }
                 if (String.IsNullOrEmpty(content) == false) {
-                    if (MessageBox.Show(content, "Save loads", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel) {
+                    if (MessageBoxEx.Show(content, "Save loads", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel) {
                         return;
                     }
                 }
@@ -463,7 +469,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                     }
                 }
                 if (String.IsNullOrEmpty(content) == false) {
-                    if (MessageBox.Show(content + "\nAre you sure you want to continue?", "Save loads", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel) {
+                    if (MessageBoxEx.Show(content + "\nAre you sure you want to continue?", "Save loads", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel) {
                         return;
                     }
                 }
@@ -521,14 +527,14 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                     }
                 }
                 if (String.IsNullOrEmpty(content) == false) {
-                    if (MessageBox.Show(content + "\nAre you sure you want to continue?", "Save loads", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel) {
+                    if (MessageBoxEx.Show(content + "\nAre you sure you want to continue?", "Save loads", MessageBoxButton.OKCancel, MessageBoxImage.Warning) == MessageBoxResult.Cancel) {
                         return;
                     }
                 }
             }
 
             if (Model.Load.ContainerType == ContainerType.None && activeLoads.Any(e => e.Load.IsDeleted == false)) {
-                MessageBox.Show("An error has occurred. Re-create cargo", "Save loads", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBoxEx.Show("An error has occurred. Re-create cargo", "Save loads", MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
 

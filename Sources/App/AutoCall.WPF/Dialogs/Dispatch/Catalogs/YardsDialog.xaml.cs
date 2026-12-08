@@ -142,7 +142,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void DeleteYard_Clicked(object sender, RoutedEventArgs e) {
             if (gridYards.SelectedItem != null) {
-                if (MessageBox.Show("Are you sure you want to delete selected Yard?", "Delete Yard",
+                if (MessageBoxEx.Show("Are you sure you want to delete selected Yard?", "Delete Yard",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.No)
                     return;
 

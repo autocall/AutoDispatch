@@ -1,4 +1,5 @@
 ﻿using System;
+using AutoCall.WPF.Extensions;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
@@ -59,7 +60,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
 
         private void Delete_OnClicked(object sender, RoutedEventArgs e) {
             var contact = (ContactBaseViewModel)((FrameworkElement)sender).DataContext;
-            if (MessageBox.Show("Please confirm to delete contact\n" + contact.ToString(), "Delete contact", MessageBoxButton.OKCancel) == MessageBoxResult.Cancel) {
+            if (MessageBoxEx.Show("Please confirm to delete contact\n" + contact.ToString(), "Delete contact", MessageBoxButton.OKCancel) == MessageBoxResult.Cancel) {
                 return;
             }
             ViewModel.Contacts.Remove(contact);

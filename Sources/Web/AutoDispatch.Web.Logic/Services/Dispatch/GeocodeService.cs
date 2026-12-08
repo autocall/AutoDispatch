@@ -354,7 +354,9 @@ public class GeocodeService : BaseService {
             var json = await Http.GetStringAsync(url);
             var obj = JObject.Parse(json);
             if ((string)obj["status"] != "OK") {
-                throw new Exception("Request distance: " + (string)obj["status"]);
+                // причину отказа Google пишет в error_message (bugs B2: IP хоста не в ограничениях ключа) — logging.md п. 4.5
+                var errorMessage = (string)obj["error_message"];
+                throw new Exception("Request distance: " + (string)obj["status"] + (String.IsNullOrEmpty(errorMessage) ? "" : $" — {errorMessage}"));
             }
             element = obj["rows"]?.First?["elements"]?.First;
             if ((string)element?["status"] != "OK") {

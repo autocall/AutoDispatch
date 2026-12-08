@@ -351,7 +351,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch.UserControls {
             //    model.Calc();
             //    Model.Load.DatRate = (decimal?)(model.ShowRates ? model.SpotEstimatedLinehaulRateFuel * model.RateMiles : model.SpotEstimatedLinehaulTotal);
             //} else {
-                MessageBox.Show("DISABLED");
+                MessageBoxEx.Show("DISABLED");
             //}
         }
 

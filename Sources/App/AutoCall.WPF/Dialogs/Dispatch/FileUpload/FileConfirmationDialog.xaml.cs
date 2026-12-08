@@ -59,7 +59,7 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
             if (String.IsNullOrEmpty(tbProId.Text) == false) {
                 LoadViewModel exists;
                 if (String.IsNullOrEmpty(Model.RecordId) == false && (exists = DispatchBoardViewModel.Instance.Loads.FirstOrDefault(l => Model.EntityId != l.EntityId && Model.EntityId != l.ParentId && l.RecordId == Model.RecordId)) != null) {
-                    MessageBox.Show($"Pro# '{Model.RecordId}' already exists\nLoad#: {exists.IndexString}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBoxEx.Show($"Pro# '{Model.RecordId}' already exists\nLoad#: {exists.IndexString}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                     return;
                 }
             }
