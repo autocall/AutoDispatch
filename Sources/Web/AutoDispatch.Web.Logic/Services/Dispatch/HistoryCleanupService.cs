@@ -13,7 +13,7 @@ namespace AutoDispatch.Web.Logic.Services.Dispatch;
 ///     Отличия от V1 (bugs B3): на HistoryObject в V3 ссылаются внешние ключи NO_ACTION — события на удаляемые снимки удаляются
 ///     до снимков (V1 удалял их после, «HistoryId NOT IN HistoryObject»), в одной транзакции; текущий снимок Yard не удаляется
 ///     (в V1 исключения не было). В V1 удаление снимков не срабатывало вовсе: NOT IN по HistoryWarehouseId с NULL — поэтому
-///     удаление снимков выключено флагом AppSettings.HistoryCleanupSnapshots до решения пользователя </summary>
+///     удаление снимков выключено флагом AppSettings.HistoryCleanupSnapshots (решено 2026-12-07 не включать, bugs B3) </summary>
 public class HistoryCleanupService : DispatchBaseService {
 
     public HistoryCleanupService(ServicesHost host) : base(host) { }

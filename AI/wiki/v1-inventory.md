@@ -65,6 +65,8 @@ Magick.NET.
 
 **Настройки** (`IAppSettings`): FilePath, RecyclePath, SetupPacketVersion, GoogleMapApiKey, BingMapApiKey, Voxbone/Bandwidth,
 OPENAI_*, GmailSmtp*, BrokersnapshotTokenApi, DatPowerService*, GpsHost/GpsKey, Domain, DefaultPassword.
+`GmailSmtpHost/Port` (`smtp.gmail.com:587`) читает только `AutoCallEmailService` — почтовые ящики модуля AutoCall, к dispatch не относится
+(уточнено 2026-12-07). Письма dispatch идут через SMTP каждой компании (`DispatchCompany`, [[dispatch-companies]]).
 Роли с модулем AutoDispatch (`Permissions.cs:11-27`): Agent, Warehouse, Dispatcher, Sales, Accounting, Owner, Admin.
 
 **`Microsoft.ReportViewer`** к dispatch не относится: `Microsoft.ReportViewer.WebForms` в `AutoCall.Logic.BLL.csproj:120` —

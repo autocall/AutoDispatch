@@ -170,7 +170,7 @@ public partial class AppSettings {
     ///     Снимки HistoryObject и Event старше этого срока удаляет HistoryCleanupService (V1 QuartzService historyExpires) </summary>
     public const int HistoryExpiresDays = 30;
     /// <summary>
-    ///     Удалять ли снимки HistoryObject старше HistoryExpiresDays и события на них. Выключено 2026-12-03 до решения пользователя
+    ///     Удалять ли снимки HistoryObject старше HistoryExpiresDays и события на них. Выключено 2026-12-03; решено 2026-12-07 не включать
     ///     (AI/wiki/plan.md «Чистка снимков истории»): V1 их фактически не удалял. Включить — первый прогон удалит всё, что к тому
     ///     времени подпадёт под правило. Положения удалённых грузов чистятся всегда </summary>
     public static readonly bool HistoryCleanupSnapshots = false;

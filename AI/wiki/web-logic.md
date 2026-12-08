@@ -2,8 +2,9 @@
 
 Порт BLL V1 (`AutoCall.Logic.BLL` + `AutoDispatch.Logic.Contracts`) в `AutoDispatch.Web.Logic` на образце AutoCall V3: `ServicesHost`,
 `BaseService(host)`, LinqToDB вместо EF6, `ApiResult<T>` для внешних API, `BaseBackgroundService` вместо Quartz. Состояние 2026-11-13:
-код перенесён и собирается (~11 тыс. строк), офлайн-тесты `08_DispatchLogic` проходят; против БД не запускался (ждёт миграции `Dispatch`
-и переноса данных, [[data-migration]]). Контракт — [[protocol]], модель — [[data-model]], что переносилось — [[v1-inventory]].
+код перенесён и собирается (~11 тыс. строк), офлайн-тесты `08_DispatchLogic` проходят; против БД тогда не запускался. Позже — проверка
+на копии DDM ([[app-testing]], 2026-11-20…27), с 2026-12-02 — в бою на перенесённых данных ([[data-migration]], [[bugs]]).
+Контракт — [[protocol]], модель — [[data-model]], что переносилось — [[v1-inventory]].
 
 ## Состав
 
@@ -88,8 +89,13 @@
 
 ## Открыто
 
-1. RTF→PDF на Linux — решено 2026-11-16: Telerik Document Processing .NET Standard (`Telerik.Documents.Flow` + `Flow.FormatProviders.Pdf` 2022.1.217, локальный источник как в Safer); сделано (`TelerikPdfHelper`), проверено в Linux-контейнере 2026-11-16 ([[plan]]).
-2. iTextSharp — решено 2026-11-16: `iTextSharp.LGPLv2.Core`, как в Safer, последняя бесплатная версия 3.8.7.
-3. Миграция `AdUser.Signature` — сделана 2026-11-17 (`Alter_Dispatch`, вместе с удалением `CacheLoadIndex`); перенос `Users.Signature` добавлен в блок 0.2/0.4 скрипта ([[data-migration]]).
-4. Секреты на хосте: `Sms:Bandwidth:*`, `OpenAI:ApiKey`, `Keeppingin:ApiKey`, `GoogleMap:Api` (значения — из V1 `Web/AppSettings.cs`, в репозиторий не попадают).
-5. Проверка против БД после миграции и переноса: тесты по методам `IDispatchService` (этап 4 даёт `Api/Dispatch/Request`).
+Открыт один пункт — 4 (ключ OpenAI); остальные закрыты и оставлены для истории.
+
+1. ✅ RTF→PDF на Linux — решено 2026-11-16: Telerik Document Processing .NET Standard (`Telerik.Documents.Flow` + `Flow.FormatProviders.Pdf` 2022.1.217, локальный источник как в Safer); сделано (`TelerikPdfHelper`), проверено в Linux-контейнере 2026-11-16 ([[plan]]).
+2. ✅ iTextSharp — решено 2026-11-16: `iTextSharp.LGPLv2.Core`, как в Safer, последняя бесплатная версия 3.8.7.
+3. ✅ Миграция `AdUser.Signature` — сделана 2026-11-17 (`Alter_Dispatch`, вместе с удалением `CacheLoadIndex`); перенос `Users.Signature` добавлен в блок 0.2/0.4 скрипта ([[data-migration]]).
+4. Секреты на хосте (значения в репозиторий не попадают): Bandwidth — с 2026-12-04 `Sms:Bandwidth:ClientId/ClientSecret` (OAuth), SMS проверены;
+   `GoogleMap:Api` — работает после добавления IP хоста в ключ ([[bugs]] B2); Keeppingin — часовой пояс отвечает. **Открыто:** `OpenAI:ApiKey` —
+   ключ из V1 OpenAI отклоняет, разбор rate confirmation из PDF не работает ([[deploy]] «Секреты»).
+5. ✅ Проверка против БД: тесты против локального сервера на копии БД (100 тестов перед выкладкой 2026-12-03, [[log]]), ручная проверка App на
+   копии DDM ([[app-testing]]); с 2026-12-02 — бой.

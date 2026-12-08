@@ -176,8 +176,8 @@ select count(*) as rows_keep, sum(datalength(h.Data)) / 1024 / 1024 as mb_keep
 `SetupPacket` 4 536, `ShipperReceiverCompany` 36 180, `CustomerCompany` 5 943, `Trailer` 4 706, `Truck` 149, `Driver` 147, `DatDriver` 1 332,
 `Warehouse` 17, `Yard` 5, `DispatchCompany` 52 — все совпадают с `autocall` по компаниям `autodispatch`. После снимка в V1 — только webhook
 CarrierView (2 груза, `Support`), людей, карриеров и setup packet нет. Контейнер запущен 10:28 UTC, `/Test` 200.
-Осталось: адрес webhook в CarrierView → `https://dispatch.myautocall.net/Dispatch/UpdateLocation`; досинк файлов `-Since 2026-12-01`;
-`_MigrateHistoryKeep` удалить после проверки.
+Осталось: адрес webhook в CarrierView → `https://dispatch.myautocall.net/Dispatch/UpdateLocation`; `_MigrateHistoryKeep` удалить после проверки.
+Досинк файлов `-Since 2026-12-01` — ✅ 2026-12-02 (досинк №2, новых файлов нет, [[aws-host]]).
 
 **Первый догон 2026-12-02 — упал на блоке 2: кончился диск сервера БД.** Контейнер остановлен 07:04 UTC (людей в V1 с 23:57 UTC не было,
 только системный `Support`). Блоки 0–1 прошли, блок 2 (одна транзакция: `delete` + `insert` ~10 млн строк `Load` и `HistoryLocation*`) —
@@ -242,7 +242,8 @@ DefectRepair 73, DispatchCompany 48. Раньше список брал толь
 
 **2026-12-01: Web переехал на новый хост `3.147.173.23`** — шаги 2–5 меняются: нормализация `copy-dispatch-files.sh` на старом хосте, `rsync` на
 новый через временный ключ, досинк FileZilla с V1 сразу на новый хост (без `/home/safer/temp`). План и настройка FileZilla — [[aws-host]]
-«Документы: перенос на новый хост». Первичная заливка на новый хост ✅ 2026-12-01 (568 204 файла, 273.7 ГБ); досинк из V1 — не сделан.
+«Документы: перенос на новый хост». Первичная заливка на новый хост ✅ 2026-12-01 (568 204 файла, 273.7 ГБ); досинки №1 и №2 из V1 ✅ 2026-12-02 —
+документы V1 перенесены полностью (568 949 файлов). `/home/safer/temp/Files` на старом хосте удалена 2026-12-02 (шаг 5).
 Из 120 998 каталогов блока 5 нет 42 514 — сущности без документов (все SetupPacket: их файлы в каталоге карриера) и 149 новых после 2026-11-19.
 
 `Scripts/sync-dispatch-files.ps1` (`tar | ssh` пачками по `dirs.txt`, 2026-11-18) — **не используется**: на сервере V1 нет `tar` и `ssh`

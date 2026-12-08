@@ -96,8 +96,11 @@ DAT rate (`GetHybridRate`: окно груза, «Refresh» — показыва
 
 ## Осталось
 
-1. Миграция `AdUser.SipLogin varchar(10)`, `SipPassword varchar(50)` (пользователь), прогон шага 0.4/0.5 переноса.
-2. Первая публикация; положить `New Driver Application Package.pdf` (V1 `Web/Download`, бланк для нового водителя —
-   ссылка в справочнике Drivers) в `/home/autodispatch/download` — [[deploy]]. Адрес исправлен на `{WebUrl}Download/…`: V1 собирал `//Download`,
+1. ✅ Миграция `AdUser.SipLogin varchar(10)`, `SipPassword varchar(50)` — `Add_SipLogin` применена на хосте 2026-11-30 ([[plan]] этап 7);
+   блок 0 переноса — в финальном переносе 2026-12-02 ([[data-migration]] «Догон»).
+2. ✅ Публикация — App 1.0.0.0 к запуску 2026-12-02, дальше 1.0.0.1 (2026-12-03), 1.0.0.2 (2026-12-04), 1.0.0.3 (2026-12-07) — [[bugs]];
+   `New Driver Application Package.pdf` (V1 `Web/Download`, бланк для нового водителя — ссылка в справочнике Drivers) положен в
+   `/home/autodispatch/download` 2026-12-02 — [[deploy]]. Адрес исправлен на `{WebUrl}Download/…`: V1 собирал `//Download`,
    IIS это принимал, `RequestPath /Download` на Kestrel — нет.
-3. Сверка с V1 под одним пользователем (критерий этапа) — на хосте после догона.
+3. ✅ Критерий этапа — выполнен заменой (решено 2026-12-07): цикл груза — на локальной копии ([[app-testing]]), данные — счётчики при финальном
+   переносе; сверка бордов бок о бок с V1 не проводилась, после закрытия V1 не нужна — [[plan]] этап 7. Ошибки в работе — [[bugs]].

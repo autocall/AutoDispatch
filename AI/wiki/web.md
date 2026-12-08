@@ -6,7 +6,7 @@
 
 ## Что осталось от V3
 
-Common (`AppSettings` partial: `General`, `Secrets`, `Environment.Remote/Local`), Data (`AdDbContext` Identity int-ключи,
+Common (`AppSettings` partial: `General`, `Secrets`, `Environment.Remote/Local`), Data (`AdDbContext` Identity — с 2026-11-13 на Guid, см. «Отличия от V3, записанные как решения»,
 `LinqToDbContext`, `AdLogDbContext`/`LogLinqToDbContext`, `UnitOfWork`, репозитории, `Company`, `AdUser`, `UserSetting`),
 Logic (`ServicesHost`, `BaseService`, `AuthService` JWT, `UserService`, `CompanyService`, `LoginService`, `LogService`,
 `MetricService`, `MonitorService`, `PasswordService`, `DownloadService`, `MapService`, `PlaceService`, `UserSettingService`;

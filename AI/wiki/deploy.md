@@ -79,7 +79,8 @@ nginx + Let's Encrypt на хосте, секреты только в `appsettin
 `ConnectionStrings: Default, Log`; `Secrets: Jwt:PrivateKey, System:Password/AllowedIps, Mailgun, GoogleMap (Api + JsKey),
 Map:Key, Metric:Token` — как в V3; dispatch-специфичные: `CarrierView`, `Sms` (Voxbone, Bandwidth — `Sms:Bandwidth:ApplicationId, Url, ClientId, ClientSecret`; с 2026-12-04,
 коммит 03be696, вход OAuth 2.0 Client Credentials вместо `User`/`Password`; без `ClientId` SMS не уходят — warning «Bandwidth is not configured»), `OpenAI`, `SaferFmcsa`,
-`Bnsf`, `DatRate`, `Keeppingin`, `Vodia` (FTP CDR для Call Report, как AutoCall V3 — без него Release не стартует), `GmailSmtp` (если письма компаний идут через Gmail, а не Mailgun — **уточнить**),
+`Bnsf`, `DatRate`, `Keeppingin`, `Vodia` (FTP CDR для Call Report, как AutoCall V3 — без него Release не стартует), `GmailSmtp` не нужен (уточнено 2026-12-07: письма dispatch идут через SMTP каждой компании — `/Admin/DispatchCompanies`; в V1 `GmailSmtp*` читал
+только `AutoCallEmailService` модуля AutoCall, в коде V3 настройки нет),
 `SetupPacketVersion`, `FilesPath: /files` (подкаталоги `_recycle`, `_temp`, `_fonts` — последний для `wingding.ttf`, которого нет в репозитории, см. [[plan]] «Шрифты в репозитории»). `AllowedHosts` = `dispatch.myautocall.net`.
 
 `SiteMoved:HandoffKey` (с 2026-12-02, необязательный, как в AutoCall V3) — вход без пароля по кнопке страницы «сайт переехал»
@@ -94,7 +95,8 @@ Map:Key, Metric:Token` — как в V3; dispatch-специфичные: `Carri
 
 `UseStaticFiles` для `/Download` остаётся; `/files` не раздаётся статикой — документы отдаёт API (`FileLoad`) и страницы
 setup packet (`DownloadFileMC/COI`) с проверкой доступа, как в V1. `DataProtection` — `/keys`. Long-polling `Response`:
-таймаут Kestrel/nginx `proxy_read_timeout` должен быть больше времени ожидания в `EventNotificationAsync` (**уточнить** значение V1).
+таймаут Kestrel/nginx `proxy_read_timeout` должен быть больше времени ожидания в `EventNotificationAsync` — выполнено: сервер ждёт
+`AppSettings.EventWaitTimeout` = 30 с, в `location /` сайта `proxy_read_timeout 120s` (`Deploy/nginx/dispatch.myautocall.net.conf`).
 
 ## Публикация App (этап 7, 2026-11-19)
 
