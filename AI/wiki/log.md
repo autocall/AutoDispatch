@@ -1283,3 +1283,7 @@ SQL-счёт в bugs. Обновлены logging (п. 1 «Дополнено»),
 Dispatch Companies: `workEmail` «старое -> новое», `smtP_Password` — «changed». Новый груз на Carrier Dispatch: лента `Action CreateLoad` →
 окно → `UI alert`/`UI error` проверок формы → `Dialog EditLoadDialog error shown: … 502` — сервис часовых поясов keeppingin.com кратковременно
 недоступен (повтор — 200). В бою 3 таких сбоя за неделю. Записано в bugs «Наблюдения».
+
+## [2026-12-08] deploy | публикация логирования: сервер 38495a0, App 1.0.0.4
+Сервер `38495a0` на 3.147.173.23 (`/Test` — ok, Production), App 1.0.0.4 ClickOnce с `minimumRequiredVersion` 1.0.0.4 (обязательное обновление
+при запуске). Статусы logging, B2, B4, B5, B9, plan, index — «опубликовано».
