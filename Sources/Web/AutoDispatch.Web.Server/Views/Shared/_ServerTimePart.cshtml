@@ -1,0 +1,11 @@
+@model string
+@{
+    // шапка Logs, Overview, Metrics: префикс (Model, может быть пустым), дата и время сервера, время UTC (как AutoCall V3)
+    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+    var now = DateTime.UtcNow;
+    var local = now.ToLocalTime();
+}
+<span class="text-sm opacity-60">
+    @(String.IsNullOrEmpty(Model) ? "" : $"{Model}, ")@local.ToString("MM/dd/yyyy", invariant),
+    server time (@local.ToString("hh:mm tt", invariant)), UTC time (@now.ToString("hh:mm tt", invariant))
+</span>

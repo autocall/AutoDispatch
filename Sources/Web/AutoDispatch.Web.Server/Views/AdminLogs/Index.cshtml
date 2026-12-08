@@ -42,7 +42,7 @@
 
 <div class="flex items-center justify-between mb-4">
     <h1 class="text-2xl font-semibold">Logs</h1>
-    <span class="text-sm opacity-60">last @AppSettings.LogPageSize, server time (@DateTime.Now.ToString("HH:mm", invariant))</span>
+    <partial name="_ServerTimePart" model="@($"last {AppSettings.LogPageSize}")" />
 </div>
 
 <div class="card bg-base-100 shadow-sm p-3 mb-4 flex flex-col gap-2">
@@ -169,7 +169,7 @@
             <tr>
                 @* серверное время; подсказка — локальное время браузера *@
                 <td class="whitespace-nowrap text-base-content/70" data-controller="localtime" data-localtime-utc-value="@entry.TimeStamp.ToString("yyyy-MM-ddTHH:mm:ssZ")">
-                    @Local(entry.TimeStamp, "MM-dd HH:mm:ss")
+                    @Local(entry.TimeStamp, "MM/dd hh:mm:ss tt")
                 </td>
                 <td><span class="badge badge-sm @Badge(entry.Level)">@entry.Level</span></td>
                 <td class="text-base-content/70">

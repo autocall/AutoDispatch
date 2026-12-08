@@ -4,17 +4,20 @@
     ViewData["Title"] = "Overview";
     var uptime = DateTime.UtcNow - Model.StartedAt;
     int Count(Dictionary<string, int> stats, string level) => stats.GetValueOrDefault(level);
+    // в БД и в памяти UTC, на странице — локальное время сервера, как на Logs и Metrics
+    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+    string Local(DateTime utc, string format) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime().ToString(format, invariant);
 }
 <div class="flex items-center justify-between mb-4">
     <h1 class="text-2xl font-semibold">Overview</h1>
-    <span class="text-sm opacity-60">@DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss") UTC</span>
+    <partial name="_ServerTimePart" model="@String.Empty" />
 </div>
 <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
     <div class="card bg-base-100 shadow-sm">
         <div class="card-body">
             <h2 class="card-title text-base">Application</h2>
             <p>Version @Model.Version, @Model.Environment</p>
-            <p>Up @((int)uptime.TotalHours)h @uptime.Minutes m, since @Model.StartedAt.ToString("yyyy-MM-dd HH:mm")</p>
+            <p>Up @((int)uptime.TotalHours)h @uptime.Minutes m, since @Local(Model.StartedAt, "MM/dd hh:mm tt")</p>
             @* память — текущий запуск (после перезапуска начинается заново); диск — весь раздел с документами, рост как у Log table *@
             @{ var server = Model.Server; }
             <h2 class="card-title text-base mt-2">Server</h2>
@@ -91,7 +94,7 @@
                             <td>@user.Email</td>
                             <td class="text-base-content/70">@user.CompanyId</td>
                             <td><span class="badge badge-ghost badge-sm">@user.Source</span></td>
-                            <td class="text-base-content/70">@user.LastSeen.ToString("HH:mm:ss")</td>
+                            <td class="text-base-content/70">@Local(user.LastSeen, "hh:mm:ss tt")</td>
                         </tr>
                     }
                     @if (Model.Online.Count == 0) {
@@ -111,7 +114,7 @@
                     <tbody>
                     @foreach (var login in Model.RecentLogins) {
                         <tr>
-                            <td class="text-base-content/70 whitespace-nowrap">@login.DateTime.ToString("MM-dd HH:mm")</td>
+                            <td class="text-base-content/70 whitespace-nowrap">@Local(login.DateTime, "MM/dd hh:mm tt")</td>
                             <td>@login.Email</td>
                             <td><span class="badge badge-ghost badge-sm">@login.Source</span></td>
                             <td><span class="badge badge-soft badge-sm @(login.Success ? "badge-success" : "badge-error")">@(login.Success ? "OK" : "Failed")</span></td>
