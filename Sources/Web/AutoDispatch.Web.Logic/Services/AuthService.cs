@@ -13,15 +13,23 @@ public class AuthService : BaseService {
 
     public AuthService(ServicesHost host) : base(host) { }
 
-    public async Task<string> CreateTokenAsync(AdUser user) {
+    /// <summary>
+    ///     Claim входа мастер-паролем поддержки: такой App не останавливает проверка версии (AppVersionMiddleware) </summary>
+    public const string MasterClaim = "Master";
+
+    public async Task<string> CreateTokenAsync(AdUser user, bool master) {
         var handler = new JwtSecurityTokenHandler();
         var privateKey = Encoding.UTF8.GetBytes(AppSettings.JwtPrivateKey);
         var credentials = new SigningCredentials(new SymmetricSecurityKey(privateKey), SecurityAlgorithms.HmacSha256);
 
+        var claims = await GenerateClaimsAsync(user);
+        if (master) {
+            claims.AddClaim(new Claim(MasterClaim, "true"));
+        }
         var tokenDescriptor = new SecurityTokenDescriptor {
             SigningCredentials = credentials,
             Expires = DateTime.UtcNow.Add(AppSettings.JwtLifetime),
-            Subject = await GenerateClaimsAsync(user)
+            Subject = claims
         };
 
         var token = handler.CreateToken(tokenDescriptor);

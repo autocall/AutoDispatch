@@ -323,9 +323,12 @@ export default class MapController extends Controller<HTMLElement> {
             ` text-anchor="middle">${label}</text>`;
     }
 
+    // Свой размер у SVG маркера обязателен: при сотнях маркеров (история Show Trip) Google рисует их в canvas, и SVG только с viewBox
+    // выходит обрезанным — четверть круга. В панели Route (svg() в разметке) размер задаёт CSS, поэтому width/height только здесь
     private icon(kind: Kind, label: string | "location"): any {
+        const svg = this.svg(kind, label).replace("<svg ", `<svg width="${ICON_SIZE}" height="${ICON_SIZE}" `);
         return {
-            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(this.svg(kind, label)),
+            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
             scaledSize: new google.maps.Size(ICON_SIZE, ICON_SIZE),
             anchor: new google.maps.Point(ICON_SIZE / 2, ICON_SIZE / 2)
         };

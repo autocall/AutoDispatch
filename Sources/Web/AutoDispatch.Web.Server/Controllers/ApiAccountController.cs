@@ -5,6 +5,8 @@ using AutoDispatch.Web.Common;
 using AutoDispatch.Web.Data.Enums;
 using AutoDispatch.Web.Logic;
 using AutoDispatch.Web.Logic.Dtos.App;
+using AutoDispatch.Web.Logic.Helpers;
+using AutoDispatch.Web.Server.Infrastructure;
 using AutoDispatch.Web.Logic.Services;
 using AutoDispatch.Web.Server.Extensions;
 using AutoDispatch.Web.Server.Models;
@@ -20,6 +22,7 @@ public class ApiAccountController : ApiBaseController {
     private UserService UserService => Host.GetService<UserService>();
     private LoginService LoginService => Host.GetService<LoginService>();
     private PasswordService PasswordService => Host.GetService<PasswordService>();
+    private DownloadService DownloadService => Host.GetService<DownloadService>();
 
     #region [ .ctor ]
 
@@ -48,9 +51,18 @@ public class ApiAccountController : ApiBaseController {
             await LoginService.RecordAsync(email, user, false, LoginSourceEnum.App, ip, Request.GetUserAgent());
             return JsonFail(HttpStatusCode.Unauthorized, "Invalid email or password");
         }
+        // Сборка старше обязательной (значок на панели задач запускает exe мимо ClickOnce): вход отклоняется, App покажет текст
+        // в окне входа (как AutoCall V3). Поддержку (мастер-пароль) не останавливаем — AI/wiki/bugs.md B15
+        var minimumVersion = DownloadService.Get().MinimumVersion;
+        var outdated = master ? null : AppVersionHelper.GetOutdatedMessage(Request.GetUserAgent(), minimumVersion, AppVersionMiddleware.DownloadUrl);
+        if (outdated != null) {
+            _l.w($"SignIn rejected, outdated App: {email}, {Request.GetUserAgent()}, required {minimumVersion}. Shown: {outdated}");
+            await LoginService.RecordAsync(email, user, false, LoginSourceEnum.App, ip, Request.GetUserAgent());
+            return JsonFail(HttpStatusCode.UpgradeRequired, outdated);
+        }
         _l.i(master ? $"SignIn (master password) from {ip}: {email}" : $"SignIn: {email}");
         await LoginService.RecordAsync(email, user, true, LoginSourceEnum.App, ip, Request.GetUserAgent());
-        var token = await AuthService.CreateTokenAsync(user);
+        var token = await AuthService.CreateTokenAsync(user, master);
         return JsonSuccess(await UserService.GetSessionAsync(user, token));
     }
 

@@ -19,7 +19,7 @@
 | 4.1 | `LogObject` в `EditLoadDialog`, `EditCarrierDialog`, `EditBrokerDialog` | `Dialog EditLoadDialog opened: load 56329 ({Id})` / `load new` |
 | 4.2 | `StartupLog` (App, `AutoDispatch.Logic/Managers`): `Begin` в `MainWindow_Loaded`, запросы из `EngineManager` и `Api/ActualCompany`, `Complete` в `CheckLoadCompleted` | Information (scope `dispatch`) `Startup: boards ready in N s`, Details — `[{name, seconds, size}]`. Запись `Accounting loads ready` — когда доски ACCOUNTING станут грузиться в фоне |
 | 4.3 | `EngineDataService.PostEventAsync` → `EventResponseWrapper.Size` | размер после распаковки в `Slow request` и в записи старта |
-| 4.4 | `CarrierViewController` (`[EnableBodyBuffering]` — resource filter до привязки модели), `CarrierViewUpdateLocationAsync` | Warning `UpdateLocation: request without load` с сырым телом в Details; Warning `UpdateLocation: load N ({Id}) has no carrier, tracker {id} is still active` |
+| 4.4 | `CarrierViewController` (`[EnableBodyBuffering]` — resource filter до привязки модели), `CarrierViewUpdateLocationAsync` | Warning `UpdateLocation: request without load` с сырым телом в Details; Warning `UpdateLocation: load N ({Id}) has no carrier, tracker {id} is still active` — **с 2026-12-09 (в коде, [[bugs]] B16) заменён:** сервер выключает трекер сам, Warning `Tracker disabled automatically: load N ({Id}), tracker T, no carrier; last load change {UTC} by {пользователь}` (Details: телефон водителя, позиция, последнее изменение), отказ — `Tracker auto-disable failed: …` |
 | 4.5 | `GeocodeService.GeDistanceAsync` | `Request distance: REQUEST_DENIED — {error_message}` |
 | 4.6 | `LoadSetWaitingStatusAsync` | Information `LoadWaiting: N loads → Waiting: 56301: AtPickUp → Waiting1, …` |
 | 4.7 | `AdminDispatchCompaniesController.Save` — `Changes` по JSON до и после формы | Details `{поле: "старое -> новое"}`; пароли, токены, `BnsfCookies` — `changed`; логотипы и RTF — `changed, N -> M chars`; Customizes — число элементов |
@@ -75,6 +75,10 @@
     открытому окну.
 
 ## 2. Сбросы подписи confirmation — для B9 (решено 2026-12-07)
+
+**С исправлением B9 (2026-12-09, в коде):** когда старая копия App стёрла бы подпись, отправку или файл confirmation, сервер их возвращает и
+пишет Warning `Confirmation kept: load N ({Id}), {метод}` (Details: `kept`, `signedAt`, `sentAt`, `dbLastModified`, `appLastModified`,
+`appCopyOlderSeconds`); `Confirmation reset` остаётся для законных сбросов — [[bugs]] B9 «Как сделано».
 
 **Цель:** записывать каждый сброс подписи, через 1–2 недели разобрать записи — старая копия груза в App (B9) или законное действие, из какого
 окна — и по результату выбрать исправление B9.

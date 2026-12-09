@@ -176,6 +176,7 @@ public class Program {
         });
         app.UseAuthentication();
         app.UseMiddleware<RequestContextMiddleware>();
+        app.UseMiddleware<AppVersionMiddleware>();
         app.UseAuthorization();
         // для внешнего мониторинга доступности (AI/wiki/deploy.md): процесс отвечает и обе БД доступны; без авторизации
         app.MapGet("/health", async (AdDbContext db, AdLogDbContext logDb, CancellationToken cancellation) => {

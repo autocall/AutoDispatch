@@ -735,7 +735,9 @@ public partial class DispatchService {
             entity2.CreatedDate = entity.CreatedDate;
             _saveWithHistory_SpecialUpdate(entity, entity2, userId, keepLocation);
             if (entity is Load oldLoad && entity2 is Load newLoad) {
-                // до перезаписи LastModifiedDate: у newLoad — дата пришедшей копии (logging.md п. 2, bugs B9)
+                // до перезаписи LastModifiedDate: у newLoad — дата пришедшей копии (logging.md п. 2, bugs B9). Сначала вернуть то,
+                // что копия App не видела (отправка, подпись), — оставшиеся сбросы законные и пишутся как раньше
+                ConfirmationKeep.Apply(oldLoad, newLoad, newLoad.LastModifiedDate, Host.DispatchRequestName);
                 ConfirmationResetLog.Write(oldLoad, newLoad, newLoad.LastModifiedDate, Host.DispatchRequestName);
             }
             entity = entity2;

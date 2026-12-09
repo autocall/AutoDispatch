@@ -206,8 +206,9 @@ public partial class DispatchService {
             return;
         }
         if (load.DatCompanyId == null) {
-            // карриера сняли, а трекер не выключили (DisableCarrierViewTracker) — позиции идут дальше (logging.md п. 4.4, у 56392 — 28 ч)
-            _l.w($"UpdateLocation: load {load.IndexString} ({load.EntityId}) has no carrier, tracker {model.load.id} is still active");
+            // карриера сняли (Unassign), а трекер не выключили — позиции водителя снятого карриера шли бы в груз (у 56392 — 28 ч)
+            await DisableTrackerWithoutCarrierAsync(load, model);
+            return;
         }
         await this.LocationLoadChanged(new LocationLoadChangedRequestData(AdUser.SystemUserId) {
             Location = new LocationDto {
@@ -241,6 +242,35 @@ public partial class DispatchService {
             load.CarrierViewStatusesJson = statusesJson;
             load.CarrierViewLastUpdatedDate = DateTime.UtcNow;
             await this.SaveLoad(new SaveLoadRequestData(AdUser.SystemUserId) { Load = load });
+        }
+    }
+
+    /// <summary>
+    ///     B16 (AI/wiki/bugs.md): позиция по грузу без карриера — трекер выключается сам (как Disable Tracker в App, от системного
+    ///     пользователя), позиция в груз не пишется. Отступление от V1. Карриера, которого вернули раньше первой такой позиции (~5 мин),
+    ///     это не задевает. Запись в лог — чтобы по жалобе «трекер остановился» восстановить порядок: последнее изменение груза перед
+    ///     выключением (обычно Unassign) — кто и когда; дальше по ленте сессии этого пользователя на /Admin/Logs </summary>
+    private async Task DisableTrackerWithoutCarrierAsync(LoadDto load, CarrierViewUpdateLocationRequest model) {
+        var details = new {
+            trackerId = model.load.id,
+            driverPhone = model.load.driver_phone,
+            position = new { model.position.latitude, model.position.longitude, model.position.address, model.position.type },
+            lastChange = load.LastModifiedDate,
+            lastChangeBy = UserNameCache.Get(load.LastModifiedById),
+            lastPosition = load.CarrierViewLastUpdatedDate
+        };
+        using (_l.Property(AppSettings.LogDetailsProperty, JsonExtension.Serialize(details))) {
+            try {
+                await this.DisableCarrierViewTracker(new DisableCarrierViewTrackerRequestData(AdUser.SystemUserId) { LoadId = load.EntityId });
+                _l.w($"Tracker disabled automatically: load {load.IndexString} ({load.EntityId}), tracker {model.load.id}, no carrier; " +
+                     $"last load change {load.LastModifiedDate:yyyy-MM-dd HH:mm:ss} UTC by {details.lastChangeBy ?? "unknown"}");
+            } catch (InfoException e) {
+                // отказ CarrierView (или нет токена) приходит InfoException — _l.e его не пишет; позиция не пишется, следующая попробует
+                // снова; кнопка Disable Tracker в App остаётся
+                _l.w($"Tracker auto-disable failed: load {load.IndexString} ({load.EntityId}), tracker {model.load.id}: {e.Message}");
+            } catch (Exception e) {
+                _l.e($"Tracker auto-disable failed: load {load.IndexString} ({load.EntityId}), tracker {model.load.id}", e);
+            }
         }
     }
 

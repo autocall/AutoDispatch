@@ -61,7 +61,8 @@ export function reloadOnThemeChange(): void {
 export function markerIcon(fill: string, stroke: string, label: string, textColor = "#fff"): any {
     const size = label.length > 2 ? 6 : label.length > 1 ? 7 : 9;
     const y = (8.5 + size * 0.36).toFixed(2);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 17">` +
+    // width/height — как у маркеров /Map (map_controller.icon): без них Google при отрисовке в canvas обрезает SVG
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON_SIZE}" height="${ICON_SIZE}" viewBox="0 0 17 17">` +
         `<circle cx="8.5" cy="8.5" r="8.5" fill="${stroke}"/><circle cx="8.5" cy="8.5" r="7.5" fill="#fff"/>` +
         `<circle cx="8.5" cy="8.5" r="6.5" fill="${fill}"/>` +
         `<text x="8.5" y="${y}" fill="${textColor}" font-family="Arial, sans-serif" font-size="${size}" font-weight="bold" text-anchor="middle">${label}</text></svg>`;
@@ -74,7 +75,7 @@ export function markerIcon(fill: string, stroke: string, label: string, textColo
 
 // Капля для выбранного места
 export function pinIcon(color: string): any {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 17 17">` +
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON_SIZE}" height="${ICON_SIZE}" viewBox="0 0 17 17">` +
         `<circle cx="8.5" cy="8.5" r="8.5" fill="${color}"/><circle cx="8.5" cy="8.5" r="7.5" fill="#fff"/>` +
         `<circle cx="8.5" cy="8.5" r="6.5" fill="${color}"/>` +
         `<path fill="#fff" d="M8.5 3.5a3.2 3.2 0 0 1 3.2 3.2c0 2.4-3.2 6.3-3.2 6.3S5.3 9.1 5.3 6.7a3.2 3.2 0 0 1 3.2-3.2z"/>` +
