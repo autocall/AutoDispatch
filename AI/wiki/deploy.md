@@ -77,7 +77,9 @@ nginx + Let's Encrypt на хосте, секреты только в `appsettin
 ## Секреты `appsettings.Production.json`
 
 `ConnectionStrings: Default, Log`; `Secrets: Jwt:PrivateKey, System:Password/AllowedIps, Mailgun, GoogleMap (Api + JsKey),
-Map:Key, Metric:Token` — как в V3; dispatch-специфичные: `CarrierView`, `Sms` (Voxbone, Bandwidth — `Sms:Bandwidth:ApplicationId, Url, ClientId, ClientSecret`; с 2026-12-04,
+Map:Key, Metric:Token` — как в V3. `GoogleMap` — два разных ключа (с 2026-12-09): `JsKey` — ключ V3 `AIzaSyCM…` (карты в браузере, [[bugs]] B13),
+`Api` — серверный ключ V1 `AIzaSyAN…` (Distance Matrix, ограничен по IP, `3.147.173.23` в списке); в `appsettings.Development.json` оба — `AIzaSyCM…`,
+блок на прод не копировать — с ним Distance падает `REQUEST_DENIED` ([[bugs]] B2, повтор 2026-12-09); dispatch-специфичные: `CarrierView`, `Sms` (Voxbone, Bandwidth — `Sms:Bandwidth:ApplicationId, Url, ClientId, ClientSecret`; с 2026-12-04,
 коммит 03be696, вход OAuth 2.0 Client Credentials вместо `User`/`Password`; без `ClientId` SMS не уходят — warning «Bandwidth is not configured»), `OpenAI`, `SaferFmcsa`,
 `Bnsf`, `DatRate`, `Keeppingin`, `Vodia` (FTP CDR для Call Report, как AutoCall V3 — без него Release не стартует), `GmailSmtp` не нужен (уточнено 2026-12-07: письма dispatch идут через SMTP каждой компании — `/Admin/DispatchCompanies`; в V1 `GmailSmtp*` читал
 только `AutoCallEmailService` модуля AutoCall, в коде V3 настройки нет),

@@ -38,7 +38,7 @@ public class AdminMonitorController : BaseController {
             Server = await MetricService.GetServerStatsAsync(startedAt),
             Databases = await Service.PingAsync(),
             LogTable = await LogService.GetTableSizeAsync(),
-            Online = Service.GetOnline(),
+            Online = await Service.GetOnlineAsync(),
             LogStats = await LogService.GetStatsAsync(),
             RecentLogins = await LoginService.GetRecentAsync(20)
         });

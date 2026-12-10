@@ -474,7 +474,8 @@ namespace AutoCall.WPF.Dialogs.Dispatch.UserControls {
                         ui.ItemsSource = AutoCall.WPF.Helpers.DispatchHelper.MergeLists(censusList, brokerList);
                         ui.Populate(ui.SearchText);
                     } else {
-                        _l.e("Filter_TextChanged", result.ErrorMessage);
+                        // пользователю ничего — поле свободное, не пугать при вводе; V1 писал в лог без текста ошибки (AI/wiki/bugs.md B11)
+                        _l.e("Broker search failed: {0}", result.ErrorMessage);
                     }
                 }
             } catch {
@@ -566,7 +567,8 @@ namespace AutoCall.WPF.Dialogs.Dispatch.UserControls {
                         Model.Load.Company = result.CensusCompanies.First().NAME;
                     }
                 } else {
-                    _l.e("tbMcNumber_LostFocus", result.ErrorMessage);
+                    // пользователю ничего, только текст ошибки в лог (B11)
+                    _l.e("Broker search by MC# failed: {0}", result.ErrorMessage);
                 }
             } catch {
             } finally {

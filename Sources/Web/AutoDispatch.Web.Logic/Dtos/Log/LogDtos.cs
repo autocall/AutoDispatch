@@ -117,4 +117,18 @@ public class OnlineUserDto {
     public string Email { get; set; }
     public LoginSourceEnum Source { get; set; }
     public DateTime LastSeen { get; set; }
+    /// <summary> Запущенные App онлайн — у общего логина по одному на ПК </summary>
+    public List<OnlineAppDto> Apps { get; set; } = [];
+}
+
+/// <summary>
+///     Запуск App онлайн (сессия X-Request-Id); компьютер и версия — из записи «AutoDispatch started» этого запуска, null — её нет </summary>
+public class OnlineAppDto {
+    public string Session { get; set; }
+    /// <summary> «PC (PCCC)» — имя компьютера и пользователь Windows </summary>
+    public string Machine { get; set; }
+    public string Version { get; set; }
+    public DateTime LastSeen { get; set; }
+    /// <summary> Подпись: компьютер и версия; без записи о запуске — хвост сессии </summary>
+    public string Label => (Machine ?? $"session …{Session?[Math.Max(0, Session.Length - 6)..]}") + (Version == null ? "" : $" {Version}");
 }

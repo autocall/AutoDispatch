@@ -3,6 +3,14 @@
     ViewData["Title"] = "Users";
     var filter = Model.Filter;
     string Tag(bool active) => active ? "btn btn-xs btn-primary" : "btn btn-xs btn-ghost";
+    var activities = new (UserActivityFilterEnum Value, string Label)[] {
+        (UserActivityFilterEnum.All, "All"), (UserActivityFilterEnum.Online, "Online"), (UserActivityFilterEnum.Day, "24 h"),
+        (UserActivityFilterEnum.Week, "7 days"), (UserActivityFilterEnum.Month, "30 days"),
+        (UserActivityFilterEnum.Inactive, "Inactive 30+ days"), (UserActivityFilterEnum.Never, "Never")
+    };
+    // в БД UTC, на странице — локальное время сервера, подсказка — время браузера (как на Logs)
+    var invariant = System.Globalization.CultureInfo.InvariantCulture;
+    string Local(DateTime utc, string format) => DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime().ToString(format, invariant);
 }
 <div class="flex items-center justify-between mb-4">
     <h1 class="text-2xl font-semibold">Users</h1>
@@ -16,8 +24,26 @@
         <a class="@Tag(filter.Deleted == false)" href="@Model.Link(e => e.Deleted = false)">Active</a>
         <a class="@Tag(filter.Deleted)" href="@Model.Link(e => e.Deleted = true)">Deleted</a>
     </div>
+    <div class="flex flex-wrap items-center gap-1">
+        <span class="text-xs opacity-60 w-14">Activity</span>
+        @foreach (var activity in activities) {
+            <a class="@Tag(filter.Activity == activity.Value)" href="@Model.Link(e => e.Activity = activity.Value)">@activity.Label</a>
+        }
+    </div>
+    <div class="flex flex-wrap items-center gap-1">
+        <span class="text-xs opacity-60 w-14">App</span>
+        <a class="@Tag(filter.Outdated == false)" href="@Model.Link(e => e.Outdated = false)">All</a>
+        <a class="@Tag(filter.Outdated)" href="@Model.Link(e => e.Outdated = true)">Outdated</a>
+    </div>
     <form method="get" class="flex flex-row flex-wrap items-end gap-2">
         <input type="hidden" name="Deleted" value="@filter.Deleted.ToString().ToLower()" />
+        @* теги в форме — скрытыми полями, иначе поиск по Email их сбросит *@
+        @if (filter.Activity != UserActivityFilterEnum.All) {
+            <input type="hidden" name="Activity" value="@filter.Activity" />
+        }
+        @if (filter.Outdated) {
+            <input type="hidden" name="Outdated" value="true" />
+        }
         @* подпись внутри поля (daisyUI 5), как Days у календаря на Logs *@
         <label class="input input-sm w-64">
             <span class="label">Email</span>
@@ -46,9 +72,9 @@
                 <th>Name</th>
                 <th>Company</th>
                 <th>Role</th>
-                <th>Time zone</th>
                 <th>AutoPhone</th>
                 <th>Created</th>
+                <th>Last seen</th>
                 <th>Client Version</th>
                 <th></th>
             </tr>
@@ -60,15 +86,33 @@
                 <td>@user.UserName</td>
                 <td>@user.CompanyName</td>
                 <td><span class="badge badge-ghost badge-sm">@user.Role</span></td>
-                <td class="text-base-content/60">@user.TimeZoneId</td>
                 @* номер AutoPhone (SIP extension): звонки компании в Call Report, как AutoCall V3 *@
                 <td>
                     @if (String.IsNullOrEmpty(user.SipLogin) == false) {
                         <a class="link link-hover" href="/CallReport?CompanyId=@user.CompanyId" title="extension @user.SipLogin">@user.SipLogin</a>
                     }
                 </td>
-                <td class="text-base-content/60">@user.CreatedDateTime.ToString("yyyy-MM-dd")</td>
-                <td>@user.ClientVersion</td>
+                <td class="text-base-content/60">@user.CreatedDateTime.ToString("MM/dd/yy", invariant)</td>
+                <td class="whitespace-nowrap">
+                    @if (user.Online) {
+                        @* несколько запущенных App — общий логин на разных ПК (B1); подсказка — компьютеры и версии *@
+                        <span class="badge badge-success badge-soft badge-sm" title="@String.Join("\n", user.Apps.Select(e => e.Label))">
+                            @(user.Apps.Count > 1 ? $"Online · {user.Apps.Count} App" : "Online")
+                        </span>
+                    } else if (user.LastSeen != null) {
+                        <span class="text-base-content/70" data-controller="localtime"
+                              data-localtime-utc-value="@user.LastSeen.Value.ToString("yyyy-MM-ddTHH:mm:ssZ")">@Local(user.LastSeen.Value, "MM/dd/yy hh:mm tt")</span>
+                    } else {
+                        <span class="text-base-content/40">never</span>
+                    }
+                </td>
+                <td>
+                    @if (user.Outdated) {
+                        <span class="badge badge-warning badge-soft badge-sm" title="Below the required version">@user.ClientVersion</span>
+                    } else {
+                        @user.ClientVersion
+                    }
+                </td>
                 <td class="text-right whitespace-nowrap">
                     @if (filter.Deleted) {
                         <form class="inline" hx-post="/Admin/Users/Restore/@user.Id" hx-confirm="Restore @user.Email?">

@@ -58,6 +58,18 @@ public class LoginService : BaseService {
             .ToDictionary(g => g.Key, g => g.First().UserAgent.Substring(AppUserAgentPrefix.Length));
     }
 
+    /// <summary>
+    ///     Последняя активность по пользователям: UserActivity и успешные входы — вход без дальнейших запросов тоже активность </summary>
+    public async Task<Dictionary<Guid, DateTime>> GetLastSeenAsync() {
+        var db = UnitOfWork.LogContext;
+        var activity = await db.GetTable<UserActivity>().GroupBy(e => e.UserId)
+            .Select(g => new { UserId = g.Key, SeenAt = g.Max(e => e.SeenAt) }).ToListAsync();
+        var logins = await db.GetTable<UserLogin>().Where(e => e.Success && e.UserId != null).GroupBy(e => e.UserId)
+            .Select(g => new { UserId = g.Key, SeenAt = g.Max(e => e.DateTime) }).ToListAsync();
+        return activity.Concat(logins.Select(e => new { UserId = e.UserId.Value, e.SeenAt }))
+            .GroupBy(e => e.UserId).ToDictionary(g => g.Key, g => g.Max(e => e.SeenAt));
+    }
+
     public async Task InsertActivityAsync(IEnumerable<OnlineTracker.Entry> entries) {
         var rows = entries.Select(e => new UserActivity {
             Id = DbRandomHelper.NewInt64(),

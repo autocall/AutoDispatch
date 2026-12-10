@@ -1,5 +1,6 @@
 using LinqToDB;
 using LinqToDB.Async;
+using Microsoft.Extensions.DependencyInjection;
 using AutoDispatch.Web.Common.Exceptions;
 using AutoDispatch.Web.Data.Entities;
 using AutoDispatch.Web.Data.Enums;
@@ -8,6 +9,7 @@ using AutoDispatch.Web.Logic.Dtos.App;
 using AutoDispatch.Web.Logic.Dtos.Identity;
 using AutoDispatch.Web.Logic.Helpers;
 using AutoDispatch.Web.Logic.Helpers.Dispatch;
+using AutoDispatch.Web.Logic.Monitoring;
 using AutoDispatch.Web.Logic.Services.Dispatch;
 
 namespace AutoDispatch.Web.Logic.Services;
@@ -49,10 +51,23 @@ public class UserService : BaseService {
         var users = (await query.ToListAsync()).Select(e => { e.Dto.Role = e.RoleId.ToRoleEnum(); return e.Dto; }).ToList();
 
         var versions = await Host.GetService<LoginService>().GetAppVersionsAsync();
+        var lastSeen = await Host.GetService<LoginService>().GetLastSeenAsync();
+        // в UserActivity трекер сбрасывается раз в ActivityFlushInterval — свежее время берётся из него
+        var tracker = Host.ServiceProvider.GetRequiredService<OnlineTracker>();
+        var tracked = tracker.GetSeenSince(DateTime.MinValue).ToDictionary(e => e.UserId, e => e.LastSeen);
+        var online = tracker.GetOnline().Select(e => e.UserId).ToHashSet();
+        var apps = await Host.GetService<MonitorService>().GetOnlineAppsAsync();
+        var minimumVersion = Host.GetService<DownloadService>().Get().MinimumVersion;
         foreach (var user in users) {
             user.ClientVersion = versions.GetValueOrDefault(user.Id);
+            var seen = new[] { lastSeen.GetValueOrDefault(user.Id), tracked.GetValueOrDefault(user.Id) }.Max();
+            user.LastSeen = seen == default ? null : seen;
+            user.Online = online.Contains(user.Id);
+            user.Apps = apps.GetValueOrDefault(user.Id) ?? [];
+            user.Outdated = AppVersionHelper.IsOutdated(user.ClientVersion, minimumVersion);
         }
-        return users;
+        // активность и версия — из БД логов, поэтому фильтр в памяти (AutoCall V3)
+        return users.Where(e => MatchesActivity(filter.Activity, e) && (filter.Outdated == false || e.Outdated)).ToList();
     }
 
     public async Task<UserDto> GetAsync(Guid id) {
@@ -182,6 +197,19 @@ public class UserService : BaseService {
     }
 
     #region [ private ]
+
+    private static bool MatchesActivity(UserActivityFilterEnum activity, UserDto user) {
+        var now = DateTime.UtcNow;
+        return activity switch {
+            UserActivityFilterEnum.Online => user.Online,
+            UserActivityFilterEnum.Day => user.LastSeen >= now.AddDays(-1),
+            UserActivityFilterEnum.Week => user.LastSeen >= now.AddDays(-7),
+            UserActivityFilterEnum.Month => user.LastSeen >= now.AddDays(-30),
+            UserActivityFilterEnum.Inactive => user.LastSeen < now.AddDays(-30),
+            UserActivityFilterEnum.Never => user.LastSeen == null,
+            _ => true
+        };
+    }
 
     private async Task<RoleEnum> GetRoleAsync(AdUser user) {
         var roles = await Host.UserManager.GetRolesAsync(user);

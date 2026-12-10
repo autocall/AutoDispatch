@@ -37,9 +37,9 @@
             <tr>
                 <td>@company.Name</td>
                 <td class="text-base-content/60">@company.Id</td>
-                <td class="text-base-content/60">@company.CreatedDateTime.ToString("yyyy-MM-dd")</td>
+                <td class="text-base-content/60">@company.CreatedDateTime.ToString("MM/dd/yy", System.Globalization.CultureInfo.InvariantCulture)</td>
                 <td class="text-right whitespace-nowrap">
-                    <a class="link text-sm mr-3" href="/Admin/Users?companyId=@company.Id">Users</a>
+                    <a class="link text-sm mr-3" href="/Admin/Users?companyId=@company.Id">Users (@company.UsersCount)</a>
                     @if (Model.Deleted) {
                         <form class="inline" hx-post="/Admin/Companies/Restore/@company.Id" hx-confirm="Restore @company.Name?">
                             @Html.AntiForgeryToken()

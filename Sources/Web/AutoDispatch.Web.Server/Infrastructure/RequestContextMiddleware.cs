@@ -29,20 +29,22 @@ public class RequestContextMiddleware {
                 context.User = user = bearer.Principal;
             }
         }
+        // X-Request-Id App: «{сессия}-{номер}» — сессия в колонку Session (фильтр Session на /Admin/Logs показывает записи
+        // клиента и сервера одной ленты), весь id — в LogEvent (ClientRequestId); у сайта заголовка нет
+        var requestId = context.Request.Headers["X-Request-Id"].ToString().Truncate(64);
+        var session = SessionOf(requestId);
         string userName = null;
         if (user.Identity?.IsAuthenticated == true) {
             userName = user.FindFirst(ClaimTypes.Email)?.Value ?? user.Identity.Name;
             var companyClaim = user.FindFirst("CompanyId");
             if (companyClaim != null) {
-                tracker.Touch(user.GetUserId(), Guid.Parse(companyClaim.Value), userName, context.Request.GetLoginSource());
+                // сессия — запуски App под одним логином на Overview и в /Admin/Users
+                tracker.Touch(user.GetUserId(), Guid.Parse(companyClaim.Value), userName, context.Request.GetLoginSource(), session);
             }
         }
-        // X-Request-Id App: «{сессия}-{номер}» — сессия в колонку Session (фильтр Session на /Admin/Logs показывает записи
-        // клиента и сервера одной ленты), весь id — в LogEvent (ClientRequestId); у сайта заголовка нет
-        var requestId = context.Request.Headers["X-Request-Id"].ToString().Truncate(64);
         using (LogContext.PushProperty("RequestPath", context.Request.Path.Value))
         using (LogContext.PushProperty("UserName", userName))
-        using (LogContext.PushProperty(AppSettings.LogSessionProperty, SessionOf(requestId)))
+        using (LogContext.PushProperty(AppSettings.LogSessionProperty, session))
         using (LogContext.PushProperty("ClientRequestId", requestId.Length > 0 ? requestId : null)) {
             await _next(context);
         }

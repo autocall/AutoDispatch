@@ -72,6 +72,8 @@ public class UsersIndexViewModel {
         Add("CompanyId", filter.CompanyId?.ToString());
         Add("Deleted", filter.Deleted ? "true" : null);
         Add("Email", filter.Email);
+        Add("Activity", filter.Activity == UserActivityFilterEnum.All ? null : filter.Activity.ToString());
+        Add("Outdated", filter.Outdated ? "true" : null);
         return query.Count == 0 ? "/Admin/Users" : "/Admin/Users?" + String.Join("&", query);
     }
 }

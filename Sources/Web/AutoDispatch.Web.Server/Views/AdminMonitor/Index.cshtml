@@ -93,7 +93,21 @@
                         <tr>
                             <td>@user.Email</td>
                             <td class="text-base-content/70">@user.CompanyId</td>
-                            <td><span class="badge badge-ghost badge-sm">@user.Source</span></td>
+                            @* Source — последнего запроса; запущенные App показываются всегда, даже если последним был сайт:
+                               компьютер (пользователь Windows) и версия, строка на копию; общий логин — несколько ПК (B1) *@
+                            <td class="whitespace-nowrap">
+                                @if (user.Source != LoginSourceEnum.App || user.Apps.Count == 0) {
+                                    <span class="badge badge-ghost badge-sm">@user.Source</span>
+                                }
+                                @if (user.Apps.Count > 0) {
+                                    <span class="badge @(user.Apps.Count > 1 ? "badge-info badge-soft" : "badge-ghost") badge-sm">
+                                        @(user.Apps.Count > 1 ? $"App · {user.Apps.Count}" : "App")
+                                    </span>
+                                    @foreach (var app in user.Apps) {
+                                        <div class="text-xs text-base-content/70 mt-1">@app.Label</div>
+                                    }
+                                }
+                            </td>
                             <td class="text-base-content/70">@Local(user.LastSeen, "hh:mm:ss tt")</td>
                         </tr>
                     }

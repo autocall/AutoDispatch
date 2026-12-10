@@ -91,8 +91,16 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
             }
             #endregion [ single request + delay ]
 
+            // без условий Brokersnapshot отвечает 500 «Missing required parameters» — запрос не отправляется (отступление от V1, B11)
+            if (IsSearchEmpty(Model.Search)) {
+                Model.Companies = new List<CensusCompanyViewModel>();
+                Model.Message = "Enter DOT#, MC#, name, address or phone to search";
+                return;
+            }
+
             try {
                 Model.Processing = true;
+                Model.Message = null;
 
                 // Get data from service
                 var result = await _datCompanyService.SearchCensusCompaniesAsync(new SearchCensusCompaniesRequest() {
@@ -104,11 +112,22 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
                     Model.Companies = _mapper.Map<List<CensusCompanyViewModel>>(result.CensusCompanies);
                     Model.CalcSmallLogo();
                 } else {
-                    _l.e("Filter_TextChanged", result.ErrorMessage);
+                    // V1 оставлял список прежнего поиска и молчал; сырой ответ (JSON, HTML) — только в лог (B11)
+                    _l.e("Census search failed: {0}", result.ErrorMessage);
+                    Model.Companies = new List<CensusCompanyViewModel>();
+                    Model.Message = "Company search failed. Try again later.";
                 }
             } finally {
                 Model.Processing = false;
             }
+        }
+
+        /// <summary>
+        ///     Пусты все доступные поля фильтра (остальные в окне выключены) </summary>
+        private static bool IsSearchEmpty(CensusCompanySearchViewModel search) {
+            return search.DOT_NUMBER == null && search.ICC == null && String.IsNullOrWhiteSpace(search.NAME) &&
+                String.IsNullOrWhiteSpace(search.PHY_STR) && String.IsNullOrWhiteSpace(search.PHY_CITY) &&
+                String.IsNullOrWhiteSpace(search.PHY_ST) && String.IsNullOrWhiteSpace(search.TEL_NUM);
         }
 
         private void btnClose_Clicked(object sender, RoutedEventArgs e) {

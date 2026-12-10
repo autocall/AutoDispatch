@@ -47,7 +47,7 @@ public class AppVersionMiddleware {
             await _next(context);
             return;
         }
-        _l.w($"Request rejected, outdated App: {userAgent}, required {minimumVersion}");
+        _l.w($"Request rejected, outdated App: {(userAgent == "" ? "no User-Agent" : userAgent)}, required {minimumVersion}");
         context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
         context.Response.ContentType = "application/json";
         await context.Response.WriteAsync(JsonExtension.Serialize(new { error = outdated }));

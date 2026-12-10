@@ -968,6 +968,10 @@ Do you want to link the loads?",
                         } else {
                             MessageBoxEx.Alert("Company was not found");
                         }
+                    } else {
+                        // V1 молча строил инвойс без данных компании (B11)
+                        _l.e("Create Invoice: company search by MC# failed: {0}", result.ErrorMessage);
+                        MessageBoxEx.Alert("Company details from FMCSA were not received. The invoice will be created without them.");
                     }
                 } catch (Exception e) {
                     throw;

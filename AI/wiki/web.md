@@ -61,6 +61,20 @@ Logic (`ServicesHost`, `BaseService`, `AuthService` JWT, `UserService`, `Company
   и пропускает seed. Для `Log` таблицу создаёт sink сразу с колонками `Details`/`Session`, индексы — `DataBase/create log indexes.sql`
   после первого запуска (у V3 это делала миграция `Alter_Log`).
 - `ExceptionFormatter` берёт кадры `AutoDispatch.*`.
+- **`/Admin/Users` и `/Admin/Companies` — как V3 2026-12-09** (перенесено 2026-12-10 по просьбе пользователя): Companies — у ссылки
+  Users в скобках число активных пользователей (`CompanyDto.UsersCount`); Users — теги **Activity** `All · Online · 24 h · 7 days ·
+  30 days · Inactive 30+ days · Never` и **App** `Outdated` (версия последнего входа App ниже `minimumRequiredVersion` манифеста,
+  `AppVersionHelper.IsOutdated`, версия подсвечена), колонка **Last seen** (максимум из `UserActivity`, успешных `UserLogin` и
+  `OnlineTracker`, Online — запрос за `OnlineTimeout`; таблицы хранятся 365 дней), колонка Time zone убрана (поле в форме пользователя
+  осталось, как в V3), даты `MM/dd/yy`. Фильтр тегов — в памяти после списка (`UserService.GetAllAsync`). Отличие от V3: тега **Source**
+  (DAT v2 / DAT v1 / Truckstop) нет — источники DAT вырезаны вместе с колонкой Data Source (см. «Что вырезано»). Тест `28_AdminUsers`.
+- **Запущенные App под одним логином** (сверх V3, 2026-12-10 по просьбе пользователя: у Dispatch общий логин на 3–7 ПК — [[bugs]] B1):
+  `OnlineTracker` кроме пользователя запоминает запуск App — сессию из `X-Request-Id` (`RequestContextMiddleware`), онлайн — запрос за
+  `OnlineTimeout` (5 мин). `MonitorService.GetOnlineAppsAsync` подписывает запуск компьютером и версией из записи App «AutoDispatch started»
+  той же сессии (Details: `Version …`, `Machine …, user …`; поиск по `UserName` — индекс `IX_Log_UserName_Id`), без неё — «session …хвост».
+  `/Admin/Users`: в Last seen «Online · N App» при N ≥ 2, подсказка — компьютеры и версии; Overview (`/Admin/Monitor`), Online now — в колонке
+  Source (по просьбе пользователя 2026-12-10, вместо отдельной колонки App): бейдж App («App · N» при N ≥ 2) и строка на каждый запуск;
+  бейдж Web — если последним был запрос сайта, запущенные App видны и тогда. После перезапуска App старый запуск виден ещё до 5 мин. Тест `28_AdminUsers.Test02`.
 
 ## Deploy и скрипты
 

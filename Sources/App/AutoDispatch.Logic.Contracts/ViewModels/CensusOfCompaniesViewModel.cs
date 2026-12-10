@@ -12,6 +12,7 @@ namespace AutoDispatch.Logic.Contracts.ViewModels {
         private CensusCompanySearchViewModel _search;
         private List<CensusCompanyViewModel> _companies = new List<CensusCompanyViewModel>();
         private bool _processing;
+        private string _message;
         private DatCompanyType _companyType;
 
         public DatCompanyType CompanyType {
@@ -41,6 +42,16 @@ namespace AutoDispatch.Logic.Contracts.ViewModels {
             get => _processing;
             set {
                 _processing = value;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        ///     Текст поверх пустого списка: фильтр пуст или поиск не удался (AI/wiki/bugs.md B11); null — нет </summary>
+        public string Message {
+            get => _message;
+            set {
+                _message = value;
                 OnPropertyChanged();
             }
         }

@@ -416,6 +416,8 @@
                 </Style>
             </telerik:RadGridView.RowStyle>
         </telerik:RadGridView>
+        <TextBlock Grid.Row="1" Text="{Binding Message}" FontSize="14" Foreground="Gray"
+            HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
         <telerik:RadBusyIndicator Grid.Row="1" Name="loadingBi" IsBusy="{Binding Processing}" IsIndeterminate="True" telerik:StyleManager.Theme="{StaticResource Windows8Theme}" Width="Auto" Height="400"/>
 
         <Button x:Name="btnClose" Grid.Row="2" Style="{StaticResource CloseButtonStyle}" Click="btnClose_Clicked">Close</Button>

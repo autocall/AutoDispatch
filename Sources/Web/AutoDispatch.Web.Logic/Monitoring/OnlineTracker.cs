@@ -11,10 +11,18 @@ public class OnlineTracker {
 
     public record Entry(Guid UserId, Guid CompanyId, string Email, LoginSourceEnum Source, DateTime LastSeen);
 
-    private readonly ConcurrentDictionary<Guid, Entry> _entries = new();
+    public record SessionEntry(Guid UserId, string Session, DateTime LastSeen);
 
-    public void Touch(Guid userId, Guid companyId, string email, LoginSourceEnum source) {
-        _entries[userId] = new Entry(userId, companyId, email, source, DateTime.UtcNow);
+    private readonly ConcurrentDictionary<Guid, Entry> _entries = new();
+    private readonly ConcurrentDictionary<(Guid UserId, string Session), SessionEntry> _sessions = new();
+
+    /// <summary> session — запуск App из X-Request-Id; у сайта null </summary>
+    public void Touch(Guid userId, Guid companyId, string email, LoginSourceEnum source, string session = null) {
+        var now = DateTime.UtcNow;
+        _entries[userId] = new Entry(userId, companyId, email, source, now);
+        if (session != null) {
+            _sessions[(userId, session)] = new SessionEntry(userId, session, now);
+        }
     }
 
     /// <summary>
@@ -22,6 +30,13 @@ public class OnlineTracker {
     public List<Entry> GetOnline() {
         var since = DateTime.UtcNow - AppSettings.OnlineTimeout;
         return _entries.Values.Where(e => e.LastSeen >= since).OrderByDescending(e => e.LastSeen).ToList();
+    }
+
+    /// <summary>
+    ///     Запущенные App онлайн (как GetOnline): у общего логина Dispatch — по копии на каждый ПК (AI/wiki/bugs.md B1) </summary>
+    public List<SessionEntry> GetOnlineSessions() {
+        var since = DateTime.UtcNow - AppSettings.OnlineTimeout;
+        return _sessions.Values.Where(e => e.LastSeen >= since).ToList();
     }
 
     public List<Entry> GetSeenSince(DateTime since) {
@@ -34,6 +49,9 @@ public class OnlineTracker {
         var limit = DateTime.UtcNow.AddDays(-1);
         foreach (var key in _entries.Where(e => e.Value.LastSeen < limit).Select(e => e.Key).ToList()) {
             _entries.TryRemove(key, out _);
+        }
+        foreach (var key in _sessions.Where(e => e.Value.LastSeen < limit).Select(e => e.Key).ToList()) {
+            _sessions.TryRemove(key, out _);
         }
     }
 }

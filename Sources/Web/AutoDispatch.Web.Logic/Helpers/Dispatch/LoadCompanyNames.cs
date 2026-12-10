@@ -49,9 +49,13 @@ public static class LoadCompanyNames {
                     DatBrokers[model.EntityId] = new CompanyInfo(model.Name, model.Contacts, model.McNumber);
                 }
             }
+            // MC# и контакты — как EF-ветка LoadConverter.ToDto (source.DatBroker): без них App показывал груз без MC#, а сохранение
+            // из карточки стирало брокеру MC# и контакты (SaveCompaniesAsync, AI/wiki/bugs.md B17)
             foreach (var load in loads) {
                 if (load.DatBrokerId != null && DatBrokers.TryGetValue(load.DatBrokerId.Value, out var broker)) {
                     load.DatBrokerCompany = broker.Name;
+                    load.McNumber = broker.McNumber;
+                    load.Contacts = broker.Contacts;
                 }
             }
         }
@@ -64,9 +68,11 @@ public static class LoadCompanyNames {
                     Customers[model.EntityId] = new CompanyInfo(model.Name, model.Contacts, null);
                 }
             }
+            // контакты клиента — после брокера, как в LoadConverter.ToDto (B17)
             foreach (var load in loads) {
                 if (load.CustomerId != null && Customers.TryGetValue(load.CustomerId.Value, out var customer)) {
                     load.CustomerCompany = customer.Name;
+                    load.Contacts = customer.Contacts;
                 }
             }
         }

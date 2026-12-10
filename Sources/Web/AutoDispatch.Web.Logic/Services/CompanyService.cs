@@ -1,3 +1,4 @@
+using LinqToDB;
 using LinqToDB.Async;
 using AutoDispatch.Web.Common.Exceptions;
 using AutoDispatch.Web.Data.Entities;
@@ -18,7 +19,15 @@ public class CompanyService : BaseService {
         name = String.IsNullOrWhiteSpace(name) ? null : name.Trim();
         var models = await Rep.GetAll(true).Where(e => e.IsDeleted == deleted && (name == null || e.Name.Contains(name)))
             .OrderBy(e => e.Name).ToListAsync();
-        return Mapper.Map<List<CompanyDto>>(models);
+        var dtos = Mapper.Map<List<CompanyDto>>(models);
+        // как по ссылке Users: /Admin/Users по умолчанию показывает только активных (AutoCall V3)
+        var counts = (await UnitOfWork.Context.GetTable<AdUser>().Where(e => e.IsDeleted == false)
+            .GroupBy(e => e.CompanyId).Select(g => new { CompanyId = g.Key, Count = g.Count() }).ToListAsync())
+            .ToDictionary(e => e.CompanyId, e => e.Count);
+        foreach (var dto in dtos) {
+            dto.UsersCount = counts.GetValueOrDefault(dto.Id);
+        }
+        return dtos;
     }
 
     public async Task<CompanyDto> GetAsync(Guid id) {

@@ -159,21 +159,26 @@ namespace AutoCall.WPF {
             AddApi<MapApi>(services);
             // Request/Response протокола dispatch: без повторов Polly (Request не идемпотентен) — повторяет сам EngineManager и только
             // сбои сети, таймаут и 5xx. Таймаут 10 минут — на весь Request вместе с отправкой файла (FileSave, base64 в JSON);
-            // у long-polling свой, 100 с (EngineDataService.ResponseTimeout) — решено 2026-11-25
+            // у long-polling свой, 100 с (EngineDataService.ResponseTimeout) — решено 2026-11-25.
+            // User-Agent с версией — по нему сервер останавливает запущенный старый App (AppVersionMiddleware); до 1.0.0.5 его здесь не было,
+            // и Request/Response старого App проходили (AI/wiki/bugs.md B15)
             services.AddHttpClient<EngineDataService>(client => {
                 client.BaseAddress = new Uri(Settings.WebUrl);
                 client.Timeout = TimeSpan.FromMinutes(10);
+                SetUserAgent(client);
             })
             .ConfigurePrimaryHttpMessageHandler(CreateCompressedHandler);
             // Метрики и логи App — раз в 30 с, без повторов
             services.AddHttpClient<MetricsApi>(client => {
                 client.BaseAddress = new Uri(Settings.WebUrl);
                 client.Timeout = TimeSpan.FromSeconds(15);
+                SetUserAgent(client);
             });
             services.AddSingleton<MetricsReporter>();
             services.AddHttpClient<LogsApi>(client => {
                 client.BaseAddress = new Uri(Settings.WebUrl);
                 client.Timeout = TimeSpan.FromSeconds(15);
+                SetUserAgent(client);
             });
             services.AddSingleton(ServerLog);
 
@@ -242,12 +247,18 @@ namespace AutoCall.WPF {
         private static void AddApi<TApi>(IServiceCollection services) where TApi : class {
             services.AddHttpClient<TApi>(client => {
                 client.BaseAddress = new Uri(Settings.WebUrl);
-                // версию сервер пишет в журнал входов — по ней столбец Client Version в /Admin/Users (V3)
-                client.DefaultRequestHeaders.UserAgent.Add(
-                    new System.Net.Http.Headers.ProductInfoHeaderValue("AutoDispatch", VersionHelper.GetDisplayVersion()));
+                SetUserAgent(client);
             })
             .ConfigurePrimaryHttpMessageHandler(CreateCompressedHandler)
             .AddTransientHttpErrorPolicy(policy => policy.RetryAsync(2));
+        }
+
+        /// <summary>
+        ///     «AutoDispatch/1.0.0.5» — версию сервер пишет в журнал входов (столбец Client Version в /Admin/Users, V3) и по ней отклоняет
+        ///     App старше обязательной (AppVersionHelper) </summary>
+        private static void SetUserAgent(System.Net.Http.HttpClient client) {
+            client.DefaultRequestHeaders.UserAgent.Add(
+                new System.Net.Http.Headers.ProductInfoHeaderValue("AutoDispatch", VersionHelper.GetDisplayVersion()));
         }
 
         /// <summary>

@@ -8,7 +8,7 @@
     "System": { "Password": "<password for System and Admin users>", "AllowedIps": [ "<ip allowed to use master password>" ] },
     "Mailgun": { "ApiKey": "<mailgun api key>", "Domain": "mail.myautocall.net", "From": "AutoDispatch <noreply@myautocall.net>" },
     "Brokersnapshot": { "ApiToken": "<brokersnapshot.com api token with ApiGeocoding feature>" },
-    "GoogleMap": { "JsKey": "<Google Maps JavaScript API key, V1 Release AppSettings.GoogleMapJsKey, add dispatch.myautocall.net to its referrers>", "Api": "<V1 GoogleMapApiKey, server key for Distance Matrix>" },
+    "GoogleMap": { "JsKey": "<Google Maps JavaScript API key: V3 key AIzaSyCM... (browser maps, B13)>", "Api": "<V1 Release GoogleMapApiKey AIzaSyAN... - server key for Distance Matrix, IP-restricted; NOT the JsKey/Development key (B2)>" },
     "AerisWeather": { "Id": "<AERISWEATHER_ID, GpsV4 gps.client/.env>", "Secret": "<AERISWEATHER_SECRET, same file>" },
     "Map": { "Key": "<32 random bytes in base64: openssl rand -base64 32; changing it invalidates issued map links>" },
     "Metric": { "Token": "<random string for Api/Metrics/Add, the same in Deploy/metric_cpu.sh on the DB server>" },

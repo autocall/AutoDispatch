@@ -150,4 +150,7 @@
 
 - App теряет текст ошибки в `_l.e("Filter_TextChanged", result.ErrorMessage)` (`CensusOfCompaniesDialog`, `EditBaseLoadControl`,
   `DispatchCarrierHistoryBoard`): текст передан аргументом шаблона без места подстановки — в логе только имя обработчика. Так же в V1.
-  Решено 2026-12-07 в составе [[bugs]] B11: при ошибке поиска компаний писать текст ошибки в лог App.
+  Решено 2026-12-07 в составе [[bugs]] B11: при ошибке поиска компаний писать текст ошибки в лог App. Сделано в коде 2026-12-10
+  (`Census search failed: <текст ошибки>`, `Broker search failed: <текст ошибки>`, `Broker search by MC# failed: <текст ошибки>`); остался автоподбор клиента
+  (`EditBaseLoadControl.customerRadAutoCompleteBox_SearchTextChanged`, не Census) — там текст по-прежнему теряется. Помнить: `_l.e/w/i`
+  форматирует через `String.Format` (`{0}`), а не шаблон Serilog — `{Error}` остаётся в тексте как есть, аргумент теряется.

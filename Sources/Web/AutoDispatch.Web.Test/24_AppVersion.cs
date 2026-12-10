@@ -53,8 +53,17 @@ public class AppVersion_Test {
         Assert.Null(AppVersionHelper.GetOutdatedMessage("AutoDispatch/1.0.0.5", "1.0.0.4", Url));
         // браузер (сайт), не App, и приложение не опубликовано (локальный сервер) — сравнивать не с чем
         Assert.Null(AppVersionHelper.GetOutdatedMessage("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "1.0.0.4", Url));
-        Assert.Null(AppVersionHelper.GetOutdatedMessage(null, "1.0.0.4", Url));
         Assert.Null(AppVersionHelper.GetOutdatedMessage("AutoDispatch/1.0.0", null, Url));
+        Assert.Null(AppVersionHelper.GetOutdatedMessage(null, null, Url));
+    }
+
+    /// <summary> Без User-Agent — App ≤ 1.0.0.4 (основной канал шёл без версии): проходит, пока обязательная 1.0.0.4, отклоняется с 1.0.0.5 </summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Test04_NoUserAgentIsOldApp(string userAgent) {
+        Assert.Null(AppVersionHelper.GetOutdatedMessage(userAgent, "1.0.0.4", Url));
+        Assert.StartsWith("Your AutoDispatch version is outdated", AppVersionHelper.GetOutdatedMessage(userAgent, "1.0.0.5", Url));
     }
 
     /// <summary>
@@ -73,12 +82,12 @@ public class AppVersion_Test {
         Directory.CreateDirectory(AppSettings.DownloadPath);
         await File.WriteAllTextAsync(manifest,
             "<?xml version=\"1.0\" encoding=\"utf-8\"?><asmv1:assembly xmlns:asmv1=\"urn:schemas-microsoft-com:asm.v1\" xmlns=\"urn:schemas-microsoft-com:asm.v2\">" +
-            "<assemblyIdentity name=\"AutoDispatch.application\" version=\"1.0.0.4\" /><deployment install=\"true\" minimumRequiredVersion=\"1.0.0.4\" /></asmv1:assembly>");
+            "<assemblyIdentity name=\"AutoDispatch.application\" version=\"1.0.0.5\" /><deployment install=\"true\" minimumRequiredVersion=\"1.0.0.5\" /></asmv1:assembly>");
         try {
             // кэш обязательной версии на сервере — минута
             HttpResponseMessage response = null;
             for (var i = 0; i < 15; i++) {
-                response = await GetSettingsAsync(userToken, "AutoDispatch/1.0.0.3");
+                response = await GetSettingsAsync(userToken, "AutoDispatch/1.0.0.4");
                 if (response.StatusCode == HttpStatusCode.Unauthorized) break;
                 await Task.Delay(TimeSpan.FromSeconds(5));
             }
@@ -87,14 +96,18 @@ public class AppVersion_Test {
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
             Assert.StartsWith("Your AutoDispatch version is outdated", (string)JObject.Parse(body)["error"]);
 
-            Assert.Equal(HttpStatusCode.OK, (await GetSettingsAsync(userToken, "AutoDispatch/1.0.0.4")).StatusCode);
-            Assert.Equal(HttpStatusCode.OK, (await GetSettingsAsync(masterToken, "AutoDispatch/1.0.0.3")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await GetSettingsAsync(userToken, "AutoDispatch/1.0.0.5")).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await GetSettingsAsync(masterToken, "AutoDispatch/1.0.0.4")).StatusCode);
+            // основной канал App ≤ 1.0.0.4 (Request/Response) шёл без User-Agent — тоже 401 (B15); мастер-вход — нет
+            Assert.Equal(HttpStatusCode.Unauthorized, (await GetSettingsAsync(userToken, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await GetSettingsAsync(masterToken, null)).StatusCode);
             // сайт (браузер) не проверяется
             Assert.Equal(HttpStatusCode.OK, (await GetSettingsAsync(userToken, "Mozilla/5.0")).StatusCode);
-            // логи старого App доходят: ответ не 401 (тело пустое — 400, это не важно)
-            Assert.NotEqual(HttpStatusCode.Unauthorized, (await PostLogsAsync(userToken, "AutoDispatch/1.0.0.3")).StatusCode);
+            // логи старого App доходят — и с версией, и без User-Agent: ответ не 401 (тело пустое — 400, это не важно)
+            Assert.NotEqual(HttpStatusCode.Unauthorized, (await PostLogsAsync(userToken, "AutoDispatch/1.0.0.4")).StatusCode);
+            Assert.NotEqual(HttpStatusCode.Unauthorized, (await PostLogsAsync(userToken, null)).StatusCode);
             // вход мастер-паролем со старой версией — как V3, поддержку не останавливаем
-            Assert.NotNull(await SignInAsync("AutoDispatch/1.0.0.3"));
+            Assert.NotNull(await SignInAsync("AutoDispatch/1.0.0.4"));
         } finally {
             File.Delete(manifest);
         }
@@ -104,7 +117,9 @@ public class AppVersion_Test {
         var http = new HttpClient(new HttpClientHandler {
             ServerCertificateCustomValidationCallback = (sender, certificate, chain, errors) => true
         });
-        http.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+        if (userAgent != null) {
+            http.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+        }
         return http;
     }
 
