@@ -1416,3 +1416,5 @@ App:** у `EngineDataService` нет User-Agent, `Api/Dispatch/Request`/`Respons
 ## [2026-12-10] update | Web: Overview — запущенные App перенесены в колонку Source (бейдж «App · N», строка на копию), отдельная колонка App убрана. [[web]]
 
 ## [2026-12-10] update | Web: весь набор тестов сервера 118 из 118 против локального сервера, в том числе 28_AdminUsers.Test01 и Test02 (запущенные App под одним логином: Users и Overview, колонка Source); DispatchApi Test04_Helpers снова проходит (Brokersnapshot и Safer ответили). [[web]]
+
+## [2026-12-10] deploy | Сервер `666956f` 09:48 UTC (B15 сервер, B17, /Admin/Users и /Admin/Companies как V3, запущенные App под одним логином) и App 1.0.0.5 обязательная ~09:50 UTC (B15 App, B11). Проверено: /Test — 666956f Production, ошибок после старта нет; B15 — старый App 1.0.0.4 lukasz остановлен в 09:51. ClickOnceProfile.pubxml (ревизия 6, MinimumRequiredVersion 1.0.0.5) изменён скриптом, не закоммичен. [[bugs]] B11, B15, B17 [[web]]
