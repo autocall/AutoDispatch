@@ -242,6 +242,29 @@
 | 9.18 | Остановить Web на минуту → запустить | лог App «Connection lost» / «Connection restored after N s» | ✅ Web остановлен на ~2 мин: App — «Connection lost: Response: … actively refused (localhost:7092)», «Connection restored after 137 s» (через ~35 с после старта Web); обе записи на сервере с клиентским временем |
 | 9.19 | Лог и метрики за прогон | нет ложных «Access denied», ошибок `Request` и неожиданных Error | ✅ за прогон (сессии App `…102018-bf9472`, `…103414-51ffd7`, `…112240-5393b9` и после пересборки): ложных «Access denied» (D1) нет, ошибок `Request` нет; warning — «Api 401» (9.17, ожидаемо), «DatCompanyId is NULL» (9.8, груз без карриера), «MicroSIP is not running» (софтфон не запущен), «Slow handler» (ложные — убраны). Найдено и исправлено 3 ошибки (9.7, «Slow handler», 9.17); 9.14 (setup packet из App) не проверялся |
 
+## Сессия 10 — B18: `\ { }` в данных RTF-документов (2026-12-11)
+
+Зачем: проверка в App правки [[bugs]] B18 (экранирование данных в `ReportService`). Web и App — Debug, локально; App собран после
+правки (`AutoDispatch.Logic.dll` содержит `RtfText`/`RtfValue`); DDM, Anton Gmail. Сборки без правки в UI не было — падение до правки
+показано консольной программой (B18 «Проверено»).
+
+| # | Что | Результат |
+|---|---|---|
+| 10.1 | Broker Dispatch, тестовый груз 13177 (none, без карриера): Edit Load — шиппер `B18 TEST\` (новый), получатель `B18 {TULSA}`, адрес погрузки `TNG\TRIPLE 1`, Pro# `B18{1}\`, Accessorial — Other $25 с комментарием `Fee {x}\` → OK | ✅ в БД как введено (`RecordId`, `OriginAddress`, `Gains`), в справочнике шипперов две новые записи. ⚠️ сразу после OK в нижней таблице Shipper, Receiver и Origin Address были старые (Pro# и Distance — новые), после Refresh — новые; не разбиралось |
+| 10.2 | Assign Carrier — CARPATHIAN EAGLE INC (тестовый `C0000000-…0001`) | ✅ |
+| 10.3 | Create Confirmation → «Show pickup address?» Yes | ✅ документ открылся (шаблон UNITED GLOBAL): pickup COMPANY `B18 TEST\`, ADDRESS `TNG\TRIPLE 1 Hawthorne, CA 90250`, delivery COMPANY `B18 {TULSA}`, строка `Fee {x}\: $25.00`, Total $525.00; Payment Instructions — списком, как обычно. OK → `confirmation_carpathian_eagle_inc_OOtG_tmp.pdf`, окно отправки — Close (письмо не ушло) |
+| 10.4 | Create Bill of Lading | ✅ Shipper `B18 TEST\`, `TNG\TRIPLE 1`, Consignee `B18 {TULSA}`; Close — не сохранён |
+| 10.5 | Move to Accounting (13177 → Broker Accounting, canceled1) | ⚠️ на брокерских бордах Create Invoice нет (только Attach Invoice) — invoice проверен на Carrier Accounting |
+| 10.6 | Carrier Accounting: Create Invoice, груз 41 (Pro# `b235d3\`, заведён в App до прогона) | ✅ Load# `b235d3\` в документе (шаблон GTS EXPRESS); Close — не сохранён, груз 41 не менялся. Доплата Other в invoice в UI не проверялась (у 41 доплат нет; этот путь — консольная проверка) |
+| 10.7 | Обычный груз: сравнить документы с прежним PDF | ⏳ не сделано — PDF здесь не отрисовать. Поля без спецсимволов в 10.3–10.6 (логотипы, реквизиты компании, Payment Instructions, суммы) без искажений; совпадение текста на обычных данных символ в символ — консольная проверка |
+| 10.8 | Лог `autodispatch_log_local` за прогон | ✅ только Information: `Action CreateConfirmation` / `CreateBOL` (13177), `CreateInvoice` (41), `FileSave`; Error и Warning нет |
+
+После прогона в копии: груз 13177 — в Broker Accounting (canceled1), карриер CARPATHIAN EAGLE INC, confirmation сохранён, тестовые
+значения 10.1; шипперы `B18 TEST\` и `B18 {TULSA}` в справочнике.
+
+После сессии (2026-12-11) экранирование по решению пользователя закомментировано до решения о публикации — App снова падает на
+таких данных, как V1 ([[bugs]] B18 «Решение», «Как включить»). При включении повторить 10.1–10.8.
+
 ## Итог на 2026-11-20
 
 Исправлено по результатам (сборка проверена, работа подтверждена прогоном): подсказки Origin/Destination и поиск Loads History

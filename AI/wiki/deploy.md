@@ -109,7 +109,10 @@ setup packet (`DownloadFileMC/COI`) с проверкой доступа, как
 отпечаток `F3C16FA5…FFF9E`, `CN=AutoCall`, самоподписанный до 2126; для подписи должен стоять в `CurrentUser\My` машины, с которой публикуют.
 Проверено 2026-11-19 пробным `msbuild /t:Publish` без выгрузки. Тот же ключ нужен для всех обновлений — хранить копию `.pfx`. В `/home/autodispatch/download` вручную положить (✅ 2026-12-02 на `3.147.173.23`) `New Driver Application Package.pdf` из V1 `Web/Download`
 (353 КБ, 2020): бланк пакета документов для приёма нового водителя, который диспетчер скачивает ссылкой в шапке справочника
-Drivers (`DriversDialog`) — App берёт его с `{WebUrl}/Download/`. `fw9.pdf` из той же папки V1 не нужен: W-9 сервер берёт из `DocumentsPath`. Подробнее — [[app]].
+Drivers (`DriversDialog`) — App берёт его с `{WebUrl}/Download/`. Там же `fw9.pdf` (✅ 2026-12-11) — пустой бланк W-9 по прямой ссылке
+`/Download/fw9.pdf`, как в V1 `Web/Download` (в коде V1 и V3 на него ничего не ссылается — ссылка внешняя; всплыло при обсуждении
+перехода на основной домен myautocall.net). Положен не бланк V1 (Rev. December 2014), а актуальный `Resources/Documents/fw9_03.pdf`
+(Rev. March 2024), переименованный в `fw9.pdf` (решено 2026-12-11). Для заполнения setup packet сервер берёт W-9 из `DocumentsPath`, не отсюда. Подробнее — [[app]].
 
 ## Переключение с V1 — внешние настройки
 

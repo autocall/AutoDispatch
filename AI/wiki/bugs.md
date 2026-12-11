@@ -811,7 +811,144 @@
 - **Проверено:** тест `27_LoadCompanyNames.cs` (существующие брокер и клиент локальной БД, MC# и контакты меняются в транзакции и
   откатываются; из БД и из кэша); весь набор тестов сервера — 116 из 116. Вручную (пользователь, 2026-12-10, локально): у груза 9088 в карточке появился MC# 273.
 
+## B18. App: Create Confirmation падает с `ToFewBraces` — `\` в конце имени шиппера
+
+- **Статус:** **реализовано и проверено (2026-12-11), в коде закомментировано до решения о публикации** — App работает как V1:
+  Create Confirmation / BOL с `\`, `{`, `}` в данных падает. Вариант 1 сделан в коде, проверен консольной программой и в App локально
+  ([[app-testing]] сессия 10), затем по решению пользователя закомментирован (ниже «Решение»).
+- **Замечено:** 2026-12-10 15:44–16:01 UTC, 9 падений на одном грузе — 21811 (`963fb7d0-8454-4da5-b553-65a1cab574fa`).
+- **Пользователи:**
+
+  | Пользователь | ПК (сессия) | Время UTC |
+  |---|---|---|
+  | info@agkexpress.com | vipex (73d72e ×2, 32f1ad, 6c23b2, fb3bd4 ×2) | 15:44, 15:45, 15:53, 16:01 ×2 |
+  | info@agkexpress.com | okriv (af6760 ×3) | 15:57, 16:00 ×2 |
+
+- **Симптом в логах:** `Action CreateConfirmation: load 21811 (…)` → `UI question: Create Confirmation: Show pickup address? — Yes` →
+  Error `Unhandled Exception … RtfBraceNestingException: ToFewBraces at ReportService.GenerateConfirmation at
+  DispatchActions.CreateConfirmationAction` и `UI error: App Error: ToFewBraces`.
+- **Что видит пользователь:** окно «App Error: ToFewBraces», confirmation не создаётся. Не помогли ни повторы на двух ПК, ни три перезапуска
+  App (vipex — 15:45, 15:52, 15:56). В 16:01 пользователь снял карриера с груза, удалил груз и завёл его заново (21813) с шиппером
+  `GULFSTREAM 100` — confirmation создан и отправлен в 16:03.
+- **Причина:** шиппер груза 21811 — новая запись справочника `GULFSTREAM 100\` с `\` на конце (опечатка; создана при сохранении груза в
+  15:44, рядом в справочнике есть `GULFSTREAM 100` с 2026-06-04). `ReportService.GenerateConfirmation` подставляет данные в RTF-шаблон
+  компании простой заменой текста (`[shipper]`, `[receiver]`, `[company_name]`, адреса, номера, контакты) без экранирования. `\` в конце
+  имени и `}` шаблона после `[shipper]` дают `\}` — в RTF это символ скобки, а не конец группы, и Telerik `RtfFormatProvider.Import` падает
+  с `ToFewBraces`. Код тот же, что в V1 (`ReportService.cs`), — ошибка перенесена как есть. Если `\` стоит в середине имени
+  (`TNG\TRIPLE TRADING`), App не падает, но RTF читает `\TRIPLE` как неизвестную команду и выбрасывает её: в документе пропадает часть
+  имени. `GenerateBOL` и `GenerateInvoice` подставляют данные так же: проверка 2026-12-11 — BOL с тем же шиппером падает с
+  `UnclosedGroups`, invoice не падает, но теряет текст полей со спецсимволами. В шаблонах по умолчанию (`Web/…/Resources/Documents`)
+  после `[shipper]` и `[receiver]` стоит `}`, после `[company_name]` — `\cell`.
+- **Справочник сейчас** (`ShipperReceiverCompany`): имена с `\` в конце, на которых падение повторится, — у agkexpress
+  (`Baltic - AGK EXPRESS CORP`) `GULFSTREAM 100\` (2026-12-10) и `WILEY METAL FABRICATING\` (2025-06, грузов нет); у TORPEDO EXPEDITED INC —
+  `ICE CUBE "INNOVATION WAY\` и `CONTINENTAL SALES "LOTS 4 LESS\` (2025-06, по одному грузу, confirmation у них — загруженные PDF). Ещё
+  10 имён с `\` в середине (2019, `C\O`, `PAK\CORNI` …). В именах карриеров (`DatCompany`) и в адресах и номерах грузов 2026 года `\`, `{`,
+  `}` нет. Исправить или удалить шиппера в App нельзя: Edit и Delete в `ShipperReceiverCompaniesDialog` закомментированы (так же в V1).
+- **Варианты:**
+  1. **Рекомендация.** App: в `ReportService` экранировать `\`, `{`, `}` в подставляемых данных (имена, адреса, номера, контакты), но не в
+     полях, где RTF собирает сам код (`[payment_instructions]`, `[accessorial_label]`/`[accessorial_value]`, `[equipment]` с `\'b0`).
+     Исправляет и падение, и пропажу части имени. Нужна публикация App; отличие от V1 — записать в [[plan]].
+  2. Данные: SQL (делает пользователь) — переименовать `GULFSTREAM 100\` и `WILEY METAL FABRICATING\` (убрать `\`). Кода не нужно, но
+     следующая такая опечатка даст ту же ошибку. Можно сделать сразу, до варианта 1.
+  3. Оставить как в V1 — обход: выбрать в грузе шиппера без `\`.
+- **Решение (пользователь, 2026-12-11):** вариант 1 — сделан и проверен. **Затем (пользователь, 2026-12-11): не включать до решения о
+  публикации.** `\`, `{`, `}` в данных пока считаются некорректными: пусть Create Confirmation падает, иначе confirmation формируется с
+  некорректными значениями. Экранирование в коде закомментировано, поведение — как V1. Учесть при решении: `\` в **середине** имени
+  (`TNG\TRIPLE`) и сейчас не роняет App, а молча выбрасывает часть текста из документа (см. «Причина»). [[plan]] «Данные в RTF-шаблонах App».
+- **Как включить:** в `ReportService.cs` App раскомментировать блок `// B18 (AI/wiki/bugs.md)` после `ToFileName` (`RtfText`,
+  `RtfFields`, `RtfValue`) и все строки `// B18:` (18 строк в `GenerateConfirmation`, `GenerateBOL`, `GenerateInvoice`), удалив строки
+  над ними — исходный код стоит прямо над строками `// B18:`. Затем сборка, проверка ([[app-testing]] сессия 10) и
+  публикация App.
+- **Как сделано (2026-12-11, сейчас закомментировано):** `ReportService` App — `RtfText` (`\` → `\\`, `{` → `\{`, `}` → `\}`) и `RtfValue`: при каждой подстановке
+  в шаблон (confirmation — блоки pickup/delivery и поля компании, BOL, invoice) значение экранируется, кроме полей, которые код собирает в
+  RTF сам (`RtfFields`: `[equipment]` с `\'b0`, `[payment_instructions]` с `\bullet`/`\par`, `[accessorial_label]`/`[accessorial_value]` с
+  `\par`) — в них экранируются составные части: строки Payment Instructions, подписи доплат (у Other — комментарий пользователя) и суммы.
+  Словари полей хранят исходные значения — сравнение точек pickup/delivery по городу и дате не меняется. Поля, которые заполняются через
+  `ReplaceText` (контакты карриера, адрес из FMCSA, размеры) и комментарии (XAML), идут в документ текстом — их не трогали.
+- **Проверено (2026-12-11):** MSBuild `AutoDispatch.sln` — 0 ошибок. Временная консольная программа вызывала `GenerateConfirmation`,
+  `GenerateBOL` и `GenerateInvoice` с шаблонами по умолчанию: **до правки** на данных с `GULFSTREAM 100\`, `GAC {TULSA}`,
+  `TNG\TRIPLE TRADING`, доплатой Other `Fee {x}\`, Payment Instructions `Pay \ {fast}` — confirmation `ToFewBraces` (как в бою), BOL
+  `UnclosedGroups`, invoice без этих строк; **после** — все три документа собираются, строки в тексте документа как есть; на обычных данных
+  (Reefer +34°F, две доплаты, две строки Payment Instructions) текст всех трёх документов совпадает с текстом до правки символ в символ.
+  **В App (2026-12-11, локально, UI Automation, [[app-testing]] сессия 10):** груз 13177 с шиппером `B18 TEST\`, получателем
+  `B18 {TULSA}`, адресом `TNG\TRIPLE 1`, Pro# `B18{1}\`, доплатой Other `Fee {x}\` — Create Confirmation и Create BOL открываются, значения
+  в документах как введены (`Fee {x}\: $25.00`); Create Invoice у груза 41 с Pro# `b235d3\` — Load# `b235d3\`. В логе Error нет. Не
+  сделано: доплата Other в invoice через UI и сравнение обычного груза с прежним PDF (шаг 5).
+- **Как проверить** (план 2026-12-11; шаги 1–4 и 6 выполнены — выше):
+  1. **До публикации — локально**, как в [[app-testing]]: Debug App против локального Web `https://localhost:7092`, копия DDM
+     Logistics, пользователь Anton Gmail. Взять тестовый груз (9086 или «--TEST--») с карриером и без confirmation; в карточке груза
+     ввести новые значения: шиппер `B18 TEST\` (`\` на конце, как `GULFSTREAM 100\`), получатель `B18 {TULSA}`, Pro# `B18{1}\`,
+     адрес погрузки `TNG\TRIPLE 1` (`\` в середине), доплата Other с комментарием `Fee {x}\`. Сохранить груз.
+  2. **Create Confirmation** → «Show pickup address?» Yes. Ожидание: открывается редактор документа, шиппер, получатель, адрес и строка
+     доплаты `Fee {x}\` — как введены. На сборке без правки здесь «App Error: ToFewBraces». Нажать Save (нужно для BOL), письмо
+     карриеру в окне отправки — отменить.
+  3. **Create BOL** (появляется после confirmation): шиппер `B18 TEST\`, получатель и адрес как введены. Без правки — `UnclosedGroups`.
+  4. **Create Invoice**: Pro# `B18{1}\` и строка `Fee {x}\:` в документе. Без правки App не падает, но этих строк нет.
+  5. **Обычный груз** без спецсимволов: confirmation, BOL и invoice выглядят как раньше (сравнить с прежним PDF того же груза).
+  6. В `/Admin/Logs` нет `RtfBraceNestingException`.
+     В шагах 3–4 закрыть редактор через Cancel — он ничего не сохраняет и не отправляет. Тестовый шиппер останется в справочнике
+     копии: в App его не удалить. Шаблоны DDM могут отличаться от шаблонов по умолчанию: если поля нет в шаблоне, его нет и в документе.
+  7. **После публикации — бой**: свои грузы и справочник у клиентов не заводим, смотрим лог. Первые Create Confirmation, BOL и Invoice на
+     новой версии проходят без Error, и нет записей:
+     ```sql
+     SELECT TimeStamp, UserName, Session, LEFT(Message, 300) FROM autodispatch_log.dbo.Log
+     WHERE TimeStamp >= '<дата публикации>' AND Level IN ('Error', 'Fatal')
+       AND (Message LIKE '%RtfBraceNesting%' OR Details LIKE '%RtfBraceNesting%'
+            OR Message LIKE '%ToFewBraces%' OR Message LIKE '%UnclosedGroups%')
+     ```
+     Шиппер `GULFSTREAM 100\` у agkexpress остался в справочнике: если его снова выберут в грузе, confirmation создастся.
+- **То же на сервере (не входит в B18):** `ReportService.FillRtfTemplate` (Web — setup packet, Insurance Instructions) подставляет поля в
+  RTF так же, через `WebUtility.HtmlDecode`, без экранирования; данные туда вводит карриер в форме setup packet. Ошибок в логе нет — не
+  разбиралось.
+
 ## Наблюдения (не баги)
+
+- **2026-12-10 16:20 – 2026-12-11 07:34 UTC (разбор 2026-12-11; конец рабочего дня 2026-12-10, сервер `666956f` без перезапусков).**
+  Error 1, Fatal нет, Warning 137. Работали info@agkexpress.com (6 сессий App), lukasz@gta-network.com (6), szymon@ddmlogistics.com (1);
+  478 сохранений грузов, 28 писем confirmation, 30 подписей. B18 не повторился (`ToFewBraces` нет). Остальное:
+  - Единственная Error — `UI error: Your file is already open!` (szymon, 19:02): `OpenBOL` груза 13199, у которого BOL с тем же именем
+    (`bill_of_lading_pyh_express_inc.pdf`, что и у 13200) уже открыт в просмотрщике PDF. Проверка V1, как 2026-12-09.
+  - B15 работает: старая копия lukasz `20261202-130545-0c783d` (App 1.0.0.0, ноутбук Kritika Basant) проснулась в 20:44 — `no User-Agent`,
+    после входа `outdated App: AutoDispatch/1.0.0.0`, закрыта в 20:52; в 20:52 запущен 1.0.0.5 (467b45). Так же agkexpress `12088f` (1.0.0.4,
+    с 2026-12-09) — 17:13. Старт 467b45 — 29,3 с: запросы ~15 с (`LoadLoads` 6,6 с, 22,7 МБ; `LoadDatCompanies` 3,3 с), остальное — сам
+    ноутбук (B10, тот же медленный ПК).
+  - B9 не повторился: 5 `Confirmation reset`, `Confirmation kept` нет, у всех `appCopyIsOlder: false`. Сбросы законные: снятие карриера
+    56468 (19:37) и 56469 (21:12), повторная отправка 56468 (22:55, SaveLoad и ConfirmationSend), смена ставки 21807 (agkexpress, LineHaul
+    1900 → 150) — второй раз у agkexpress ставка меняется на 150 после подписи (2026-12-09 — 21796); возможно, плата за отмену рейса.
+  - B16 работает: 56469 — `Tracker disabled automatically … tracker 110199` через 25 с после снятия карриера.
+  - lukasz OFFICE23 (`71b56f`, App оставлен на ночь): 02:41–07:19 — 59 `Metrics report failed` и `Connection lost` с `No such host is known
+    (dispatch.myautocall.net)` — DNS на ПК или в сети офиса; другие App в это время работали, сервер не перезапускался.
+  - `Failed to determine the https port for redirect.` (сервер, 21:42, `/Download`) — запрос пришёл по http без известного https-порта,
+    `UseHttpsRedirection` его не перенаправил. ASP.NET пишет это один раз после старта; раньше — один раз 2026-12-01 (`/Test`). Правка не нужна.
+  - Вход: `LogIn failed` и `ForgotPassword: unknown email` с `umu.ka.t.ef.o8.5@gmail.com` (05:30) — та же схема, что `j.o.n.a.thanb…@gmail.com`
+    2026-12-09 (gmail с точками, следом сброс пароля): перебор, логина в `autodispatch` нет.
+  - Медленные `EnableCarrierViewTracker` 5,6 и 6,0 с (lukasz, 18:12) — ответ CarrierView.
+
+- **2026-12-10 04:38 – 16:20 UTC (разбор 2026-12-10; сервер `666956f` с 09:48, App 1.0.0.5 обязательная с ~09:50).** Error 23, Fatal нет,
+  Warning 92. Работали info@agkexpress.com (13 сессий App), lukasz@gta-network.com (11), szymon@ddmlogistics.com (1); 152 сохранения
+  грузов, 17 подписей. Ошибки: B18 (Create Confirmation `ToFewBraces`, 18 записей — 9 падений и 9 окон App Error). Остальное:
+  - `NullReferenceException at DispatchBoard.GetSettings at MainWindow.OnWindowClosing` — lukasz, ПК Gamemax (сессия 5b2c06, App 1.0.0.5):
+    App закрыт через ~15 с после старта, пока доски ещё грузились (`Startup: boards ready` нет). У недогруженной доски нет настроек
+    сетки, `GetSettings` падает. Пользователь видит App Error, через 10 с App закрывается (`exited: Environment.Exit`); настройки колонок
+    не сохраняются, но и изменить их за 15 с было нельзя. Код тот же, что в V1. Один раз за всё время.
+  - `InvalidProgramException: Common Language Runtime detected an invalid program at DispatchBoardBase.LoadLoads_Completed` — agkexpress,
+    ПК okriv (сессия e3d481, 16:01), `EngineManager.Request`. Это ошибка JIT в простом методе: грузы не загрузились, `Startup: boards ready`
+    не было, через 7 мин пользователь закрыл App, и после перезапуска (ba30f1) доски загрузились за 9,5 с. Тот же App 1.0.0.5 на этом же ПК
+    стартовал нормально и до (8aa02e, af6760), и после. Разовый сбой среды выполнения на ПК (net10.0-windows); если повторится — смотреть
+    ПК (антивирус, повреждённая установка ClickOnce).
+  - B15 работает: старые App 1.0.0.4 и без User-Agent остановлены (`Request rejected, outdated App` 8, `SignIn rejected, outdated App` 7 —
+    agkexpress, lukasz, pilipenko.anton@gmail.com), окно «Your session has expired» 4 раза.
+  - B9 не повторился: 5 `Confirmation reset`, `Confirmation kept` нет, у всех `appCopyIsOlder: false`. Сбросы законные: повторная отправка
+    56452 и 56444 (по две записи — SaveLoad и ConfirmationSend), снятие карриера 21808 (agkexpress).
+  - `ConfirmationSend: load … to …` пишется дважды на один запрос: `DispatchService.ConfirmationSend` до отправки (Details — запрос) и
+    `DispatchRequestDescriber` после успеха. RequestId один, письмо одно (`Email 'Confirmation #21812' sent` — одна запись). Счёт отправок
+    по этой строке — делить на 2.
+  - B10: `Slow request LoadLoads` 10,7–12,1 с (22,5 МБ) и `LoadDatCompanies` 5,6–6,0 с (8,9 МБ) — только lukasz; у agkexpress старт 7,0–9,5 с.
+  - `Connection lost: Response: The operation was canceled.` (70 за сутки, 3 сессии, в основном ночью) — оставленные на ночь App
+    agkexpress 12088f и lukasz; `Slow request GetStatistics:
+    19.6 s` у agkexpress 14:53 — обрыв сети ПК.
+  - `UI error`: `Email is not valid` (lukasz), `pick-up date must less than delivery date` (agkexpress: pick-up 11/12, delivery 10/12) —
+    проверки формы.
 
 - **2026-12-09 04:46 – 2026-12-10 04:38 UTC (разбор 2026-12-10; сервер `fcfdfc3` с 09:19, перезапуски 05:26 и 14:49 — B13, B2).** Error 79,
   Fatal нет, Warning 187. Работали lukasz@gta-network.com (11 сессий App), info@agkexpress.com (7), szymon@ddmlogistics.com (3); 407 сохранений

@@ -35,6 +35,27 @@ namespace AutoDispatch.Logic.Services {
             return new String(name.Trim().Where(ch => Char.IsDigit(ch) || Char.IsLetter(ch) || ch == ' ').ToArray()).Replace(" ", "_").ToLower();
         }
 
+        // B18 (AI/wiki/bugs.md): экранирование \ { } в данных, подставляемых в RTF-шаблоны confirmation, BOL и invoice.
+        // Реализовано и проверено 2026-12-11, отключено до решения о публикации: пока такие символы в данных считаются
+        // некорректными — пусть документ не создаётся (ToFewBraces, как в V1), а не формируется с такими значениями.
+        // Включить: раскомментировать этот блок и строки «// B18:» ниже вместо строк над ними.
+        ///// <summary>
+        /////     Шаблоны — RTF, данные подставляются в него текстом: \ { } в данных ломают разметку — шиппер `GULFSTREAM 100\` перед `}`
+        /////     шаблона давал ToFewBraces (bugs B18). В V1 не экранировалось </summary>
+        //private static string RtfText(string value) {
+        //    return value?.Replace(@"\", @"\\").Replace("{", @"\{").Replace("}", @"\}");
+        //}
+        //
+        ///// <summary>
+        /////     Поля, значение которых — уже RTF (\par, \bullet, \'b0), собранный в коде; данные в них экранируются при сборке </summary>
+        //private static readonly HashSet<string> RtfFields = new HashSet<string>() {
+        //    "[equipment]", "[payment_instructions]", "[accessorial_label]", "[accessorial_value]"
+        //};
+        //
+        //private static string RtfValue(KeyValuePair<string, string> field) {
+        //    return RtfFields.Contains(field.Key) ? field.Value : RtfText(field.Value);
+        //}
+
         /// <summary>
         ///     Generates Confirmation document. Document without condifration#, that will be set later </summary>
         /// <param name="company">Carrier View Model</param>
@@ -77,6 +98,7 @@ namespace AutoDispatch.Logic.Services {
             companyFields.Add("[billing_phone]", actualCompany.WorkPhone);
 
             companyFields.Add("[payment_instructions]", actualCompany.PaymentInstructions != null ? String.Join(@"\par", actualCompany.PaymentInstructions.Split('\n').Select(e => @"\bullet  " + e)) : "");
+            // B18: companyFields.Add("[payment_instructions]", actualCompany.PaymentInstructions != null ? String.Join(@"\par", actualCompany.PaymentInstructions.Split('\n').Select(e => @"\bullet  " + RtfText(e))) : "");
 
             var comments = new List<RadDocument>();
 
@@ -96,6 +118,8 @@ namespace AutoDispatch.Logic.Services {
 
             companyFields.Add("[accessorial_label]", String.Join(@"\par ", rates.Select(e => e.Item1)));
             companyFields.Add("[accessorial_value]", String.Join(@"\par ", rates.Select(e => e.Item2)));
+            // B18: companyFields.Add("[accessorial_label]", String.Join(@"\par ", rates.Select(e => RtfText(e.Item1))));
+            // B18: companyFields.Add("[accessorial_value]", String.Join(@"\par ", rates.Select(e => RtfText(e.Item2))));
 
             companyFields.Add("[load_line_haul]", $"{load.Currency.GetDescription()}{load.LineHaul:N2}");
             companyFields.Add("[load_rate]", $"{load.Currency.GetDescription()}{load.Rate:N2}");
@@ -211,6 +235,7 @@ namespace AutoDispatch.Logic.Services {
                 var template = new StringBuilder(new String(deliveryTemplate));
                 foreach (var field in loadFields) {
                     template.Replace(field.Key, field.Value);
+                    // B18: template.Replace(field.Key, RtfValue(field));
                 }
                 sb.Insert(beginIndex, template);
             }
@@ -218,12 +243,14 @@ namespace AutoDispatch.Logic.Services {
                 var template = new StringBuilder(new String(pickupTemplate));
                 foreach (var field in loadFields) {
                     template.Replace(field.Key, field.Value);
+                    // B18: template.Replace(field.Key, RtfValue(field));
                 }
                 sb.Insert(beginIndex, template);
             }
 
             foreach (var field in companyFields) {
                 sb.Replace(field.Key, field.Value);
+                // B18: sb.Replace(field.Key, RtfValue(field));
             }
 
             #endregion [ Replace fields ]
@@ -570,6 +597,7 @@ namespace AutoDispatch.Logic.Services {
             foreach (Dictionary<string, string> loadFields in LoadsFields) {
                 foreach (var field in loadFields) {
                     sb.ReplaceFirst(field.Key, field.Value);
+                    // B18: sb.ReplaceFirst(field.Key, RtfValue(field));
                 }
             }
             sb.Replace("[load_id]", "");
@@ -579,18 +607,22 @@ namespace AutoDispatch.Logic.Services {
 
             foreach (var field in BillFields) {
                 sb.Replace(field.Key, field.Value);
+                // B18: sb.Replace(field.Key, RtfValue(field));
             }
 
             foreach (var field in companyFields) {
                 sb.Replace(field.Key, field.Value);
+                // B18: sb.Replace(field.Key, RtfValue(field));
             }
 
             foreach (var field in OrderFields) {
                 sb.Replace(field.Key, field.Value);
+                // B18: sb.Replace(field.Key, RtfValue(field));
             }
 
             foreach (var field in DriverFields) {
                 sb.Replace(field.Key, field.Value);
+                // B18: sb.Replace(field.Key, RtfValue(field));
             }
 
             #endregion [ Replace fields ]
@@ -677,6 +709,10 @@ namespace AutoDispatch.Logic.Services {
                 String.Join(@"\par ", load.Gains.Where(e => e.Cost != null).Select(e => $"{e.TypeDescription()}:")));
             loadFields.Add("[accessorial_value]",
                 String.Join(@"\par ", load.Gains.Where(e => e.Cost != null).Select(e => $"{load.Currency.GetDescription()}{e.Cost:N2}")));
+            // B18: loadFields.Add("[accessorial_label]",
+            // B18:     String.Join(@"\par ", load.Gains.Where(e => e.Cost != null).Select(e => RtfText($"{e.TypeDescription()}:"))));
+            // B18: loadFields.Add("[accessorial_value]",
+            // B18:     String.Join(@"\par ", load.Gains.Where(e => e.Cost != null).Select(e => RtfText($"{load.Currency.GetDescription()}{e.Cost:N2}"))));
 
             if (load.InvoiceNumber != null) {
                 // TR30236TR30209 - regen
@@ -734,12 +770,15 @@ namespace AutoDispatch.Logic.Services {
 
             foreach (var loadField in loadFields) {
                 sb.Replace(loadField.Key, loadField.Value);
+                // B18: sb.Replace(loadField.Key, RtfValue(loadField));
             }
             foreach (var field in companyFields) {
                 sb.Replace(field.Key, field.Value);
+                // B18: sb.Replace(field.Key, RtfValue(field));
             }
             foreach (var field in customerFields) {
                 sb.Replace(field.Key, field.Value);
+                // B18: sb.Replace(field.Key, RtfValue(field));
             }
 
             #endregion [ Replace fields ]
