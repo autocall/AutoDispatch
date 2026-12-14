@@ -6,9 +6,15 @@ using AutoDispatch.Web.Server.Models;
 
 namespace AutoDispatch.Web.Test;
 
+[CollectionDefinition("AdminRole", DisableParallelization = true)]
+public class AdminRoleCollection { }
+
 /// <summary>
 ///     HTTP-тесты против поднятого сервера (AppSettings.Website). Пароль — Secrets:System:Password
-///     из appsettings.Development.json проекта Server либо переменной Secrets__System__Password </summary>
+///     из appsettings.Development.json проекта Server либо переменной Secrets__System__Password.
+///     Не параллельно с остальными: Test04 на время теста снимает у AdminEmail роль Admin в БД — вошедшие в это окно
+///     тесты других классов получали cookie без роли и 302 на AccessDenied </summary>
+[Collection("AdminRole")]
 public class Account_Test {
 
     private readonly ITestOutputHelper _output;

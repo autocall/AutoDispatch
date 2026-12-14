@@ -129,7 +129,10 @@ public class ConfirmationController : BaseController {
             _l.e($"Load '{loadId}' is deleted");
             return null;
         }
-        if (load.DatCompanyId == null) {
+        // Delivered и Move to Accounting на Broker Dispatch переносят карриера в HistoryDatCompanyId (App LoadViewModel.SaveHistory):
+        // подписанный груз показываем и после доставки, неподписанный — Error, как V1 (отступление — AI/wiki/plan.md)
+        var carrierId = load.DatCompanyId ?? (load.ConfirmedDate != null ? load.HistoryDatCompanyId : null);
+        if (carrierId == null) {
             _l.w($"Load {load.IndexString}:{load.EntityId}. DatCompanyId is NULL");
             return null;
         }
@@ -139,7 +142,7 @@ public class ConfirmationController : BaseController {
             }
             return null;
         }
-        var carrier = await Service.GetDatCompanyByIdAsync(load.DatCompanyId.Value);
+        var carrier = await Service.GetDatCompanyByIdAsync(carrierId.Value);
         var company = await Service.GetActualCompanyByIdAsync(load.ActualCompanyId.Value);
         if (carrier == null || company == null) {
             _l.e($"Load {load.IndexString}:{load.EntityId}. Carrier or company was not found");

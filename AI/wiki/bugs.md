@@ -903,6 +903,58 @@
 
 ## Наблюдения (не баги)
 
+- **2026-12-11 00:00 – 2026-12-14 05:05 UTC (разбор 2026-12-14; пятница и выходные, сервер `666956f` без перезапусков, App 1.0.0.5).**
+  Error 2, Fatal нет, Warning 185 (около 100 из них — ночь на 2026-12-11 у lukasz OFFICE23 `71b56f`, уже разобрана в записи ниже).
+  2026-12-11 работали lukasz@gta-network.com (9 сессий App), info@agkexpress.com (5), szymon@ddmlogistics.com (2): 342 сохранения грузов,
+  28 отправок confirmation (56 записей `ConfirmationSend`, делить на 2), 26 подписей; 2026-12-12 — 7 сохранений (agkexpress), 2026-12-13 —
+  действий нет. Новых багов нет. B18 не повторился: 28 Create Confirmation и 36 Create BOL без ошибок. Записей `outdated App` нет: старые
+  копии App больше не запускались. Остальное:
+  - Обе Error — `latlng` Brokersnapshot: таймаут 5 с на webhook `/Dispatch/UpdateLocation` (2026-12-11 14:34, точка 36.08018, -87.11061)
+    и следом `LoadNameOfLocation[3]`. Разовый сбой внешнего сервиса, как 2026-12-07.
+  - B9 не повторился: 8 `Confirmation reset`, `Confirmation kept` нет, у всех `appCopyIsOlder: false`. Все сбросы законные: снятие карриера
+    56477, 56447 (подписан за 52 ч до этого), 56469 (lukasz), 13203, 13202 ×2 (szymon: PYH Express → Dignity Logistics, в 18:14 снят и в ту
+    же минуту назначен снова, подписан в 18:16); повторная отправка 56481 (две записи: SaveLoad и ConfirmationSend).
+  - B16 работает: трекер 56477 выключен в 16:35 (снятие карриера в 14:23, выключение — по первой позиции после него), 56469 — в 20:24 (снятие
+    в 20:00).
+  - `/Confirmation` → `DatCompanyId is NULL` 4 раза: 21765 (2026-12-11), 21822 ×2 и 12922 (2026-12-13). **Причина уточнена:** на доске
+    Broker Dispatch действия Delivered, Move to Accounting и Move to Accounting as Delivered (`DispatchActions`) переносят карриера из
+    `DatCompanyId` в `HistoryDatCompanyId` (`LoadViewModel.SaveHistory`), груз уходит на Broker ACCOUNTING (`Board = 3`). А
+    `ConfirmationController` проверяет только `DatCompanyId` — в V1 так же (`Web/Controllers/ConfirmationController.cs:59`). Поэтому любая
+    ссылка на confirmation, открытая после доставки, даёт страницу Error. Прямая ссылка на подписанный PDF `/Confirmation/Download/{Id}`
+    карриера не проверяет и работает. **Воспроизведено локально 2026-12-14** (копия DDM, груз 13178, карриер Jasko Enterprises): Create
+    Confirmation → подпись → Create BOL → At The Pick Up → Picked Up → Delivered. После этого `/Confirmation/?LoadId=…` показывает «Something
+    went wrong...», в логе — `Load 13178:… DatCompanyId is NULL`; `/Confirmation/Download/…` — 200, PDF 437 708 байт.
+    **Решено 2026-12-14 (пользователь), сделано в коде, не опубликовано:** у подписанного груза страница берёт карриера из
+    `HistoryDatCompanyId`, если `DatCompanyId` пуст; неподписанный доставленный — Error, как V1 ([[plan]] «Страница confirmation после
+    доставки»). Тест `29_ConfirmationDelivered` против старого сервера: подписанный 13178 — Error (воспроизведено), неподписанный — Error.
+    После перезапуска сервера с правкой: `29_ConfirmationDelivered` и `10_PublicSite` — 5 из 5; пользователь проверил вручную — страница
+    13178 открывается, PDF скачивается; в логе `Confirmation opened: load 13178 …, signed`, у неподписанного 13177 — `DatCompanyId is NULL`. Пример — 21822 (agkexpress): подписан 2026-12-10 Zuza Logistics, доставлен 2026-12-11, ссылку открыли
+    2026-12-13. Этим же объясняются прежние повторы (12922, 21702, 21785). Это поведение V1; если ссылка должна работать и после
+    доставки, нужно брать `HistoryDatCompanyId`, а это изменение логики — решает пользователь.
+  - B10, старт App: agkexpress 7,6–14,0 с, szymon 14,9–20,1 с, lukasz 15,5–35,1 с. Один раз 57,3 с — lukasz, DESKTOP-DS71H3V (`4e9572`,
+    13:08): `Api/ActualCompany` 16,5 с (обычно 0,4–3 с) и `LoadLoads` 11,5 с (22,7 МБ). Серверного `Slow request` нет, то есть время ушло на
+    сеть этого ПК (у него же медленные `FileLoad` 2026-12-02). У DESKTOP-PA51SUV `LoadLoads` 9,3–13,8 с — тот же медленный ПК. Размер
+    `LoadLoads`: lukasz 22,7–22,8 МБ, agkexpress 33,0 МБ, DDM 25,3 МБ.
+  - Обрывы связи — только у отдельных ПК, сервер не перезапускался:
+    - lukasz, ноутбук LAPTOP-CJUQ1T73 (`467b45`, `1bcb0d`): 2026-12-11 днём 15 обрывов по 36–126 с и один на 36 мин (18:08–18:44), ошибки
+      `No such host is known` и `An established connection was aborted by the software in your host machine`. В 21:20–21:26 у него
+      таймауты метрик и `Slow request SaveLoads: 16.1 s`, а DESKTOP-PA51SUV в эти же минуты сохранял грузы за обычное время. Потом
+      ноутбук ~27,8 ч спал (`Connection restored after 100022 s`, 2026-12-13 02:37), перед этим `An attempt was made to access a socket in
+      a way forbidden by its access permissions` — файрвол или VPN на ноутбуке.
+    - agkexpress, ПК OKSANA (`77ec97`, App оставлен с пятницы 15:07): обрывы в 21:07, 23:07, 03:07, 05:07 (2026-12-12/13) — в одну и ту же
+      минуту часа, связь возвращается через 35 с. ПК GENNADIY (`e5a9e8`, `0306cd`) — 3 обрыва, в том числе `The SSL connection could not be
+      established` (2026-12-13 14:49). У других ПК в это время обрывов не было — сеть этих ПК или офиса.
+  - Позиции CarrierView закончились 2026-12-12 в 21:59. У всех грузов с трекером окно доставки — 2026-12-12 08:00–15:00, грузов с окном
+    позже нет; трекеры 56481, 56483 и 56488 (`active_late`) замолчали в 21:56–21:59, видимо, CarrierView прекращает слежение после окна.
+    Тишина 2026-12-13 ожидаема.
+  - Вход: al@mtrexpressinc.com — 6 `LogIn failed` и `ForgotPassword: unknown email` на сайте (2026-12-11 16:49–16:51). Это пользователь V1
+    компании MTR EXPRESS INC — клиент AutoCall: в V1 у компании 0 грузов и 0 dispatch-компаний, поэтому не перенесена, как случаи
+    2026-12-02.
+  - Прочее: `SaveDatCompany` 10,5 с ×2 у szymon (серверный — письма карриеру через SMTP компании, как 2026-12-04); софтфон не настроен
+    (agkexpress `SipLogin is empty` ×5, szymon `MicroSIP is not running` ×2); `history-cleanup` 1 мин 16–19 с — норма (B3). `UI error` нет,
+    только `UI message: Please confirm that your company is listed as certificate holder…` (szymon, 2). `LoadWaiting`, `Dispatch company
+    saved`, `UpdateLocation: request without load`, `Request distance` — записей нет.
+
 - **2026-12-10 16:20 – 2026-12-11 07:34 UTC (разбор 2026-12-11; конец рабочего дня 2026-12-10, сервер `666956f` без перезапусков).**
   Error 1, Fatal нет, Warning 137. Работали info@agkexpress.com (6 сессий App), lukasz@gta-network.com (6), szymon@ddmlogistics.com (1);
   478 сохранений грузов, 28 писем confirmation, 30 подписей. B18 не повторился (`ToFewBraces` нет). Остальное:
