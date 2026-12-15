@@ -159,7 +159,12 @@ namespace AutoCall.WPF.Dialogs.Dispatch {
         private void btnClose_OnClick(object sender, RoutedEventArgs e) {
             if (MessageBoxEx.Show("Do you want to save changes?", "Saving", MessageBoxButton.YesNo, MessageBoxImage.Asterisk) == MessageBoxResult.Yes) {
                 e.Handled = true;
+                // B19 (AI/wiki/bugs.md): IsCancel (CancelButtonStyle) закрыл бы окно как Cancel сразу после Click, пока btnOk_OnClick
+                // ждёт сохранения. На этот щелчок снимаем — окно закрывает btnOk_OnClick (OK), при ошибке проверки оно остаётся открытым.
+                // Вернуть — только после btnOk_OnClick: его MessageBoxEx.Error крутит очередь Dispatcher, и ранний возврат успел бы сработать
+                btnClose.IsCancel = false;
                 btnOk_OnClick(sender, e);
+                Dispatcher.BeginInvoke(new Action(() => btnClose.ClearValue(Button.IsCancelProperty)));
             } else {
                 DialogResult = false;
             }

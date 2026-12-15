@@ -901,7 +901,210 @@
   RTF так же, через `WebUtility.HtmlDecode`, без экранирования; данные туда вводит карриер в форме setup packet. Ошибок в логе нет — не
   разбиралось.
 
+## B19. App: окно фильтров — Cancel → «Save changes? Yes» роняет App (`DialogResult` после закрытия)
+
+- **Статус:** **сделано в коде 2026-12-15 (вариант 1), проверено в UI локально 2026-12-15, не опубликовано** (выпускается вместе с B20).
+  Разобрано и решено 2026-12-14.
+  Ошибка V1, перенесена как есть.
+- **Замечено:** 2026-12-14 09:06 UTC, один раз — тестовый логин pilipenko.anton@gmail.com (App на машине разработки, сессия `de0b34`,
+  доска Broker Accounting), пользователь создавал фильтр. «App Error» у клиентов в логе V3 не встречалось; у V1 лог App в БД не пишется —
+  частота в V1 неизвестна. **Вторая ветка у клиента (найдено 2026-12-15):** lukasz@gta-network.com, сессия `626768`, 2026-12-09 18:29:37 —
+  Cancel → «Save changes? Yes» → `UI error: Please enter 'name'` → `FiltersDialog closed: Cancel` через 1 с: правки потеряны без «App Error»;
+  через 2 с окно открыто снова и закрыто Cancel. Использование окна в бою с 2026-12-09 по 2026-12-14: открыто 14 раз (lukasz и тестовый
+  логин), «Save changes? Yes» — 2 раза (оба случая выше), «No» — 2.
+- **Симптом в логах:** `Dialog FiltersDialog opened` → `UI error: Please enter column name and value` (нажат «+» без колонки и значения —
+  проверка формы) → `UI question: Saving: Do you want to save changes? — Yes` → `Dialog FiltersDialog closed: Cancel` → Error
+  `Unhandled Exception … InvalidOperationException: DialogResult can be set only after Window is created and shown as dialog. at
+  FiltersDialog.btnOk_OnClick` и `UI error: App Error: …`. Запись `closed: Cancel` — раньше исключения: окно уже закрыто.
+- **Что видит пользователь:** окно «App Error». Фильтр сохранён в настройки на сервере (`SaveSettings` завершился до исключения), но
+  `ShowDialog` вернул false — доска фильтр не применяет до перезапуска App; при следующем открытии окна — старый список фильтров.
+- **Причина:** у кнопки Cancel `IsCancel=True` (стиль `CancelButtonStyle` в `App.xaml`). WPF после обработчиков Click такой кнопки сам
+  закрывает диалог с `DialogResult = false` (`Window.DialogCancelCommand`), `e.Handled` на это не влияет. `btnClose_OnClick` на «Yes» вызывает
+  `async void btnOk_OnClick`, тот уходит в `await` сохранения настроек — обработчик возвращается, и окно закрывается как Cancel. Когда
+  сохранение заканчивается, `DialogResult = true` у закрытого окна бросает исключение. Тот же путь при ошибке проверки на «Yes» (`Please
+  enter 'name'`, `Please press '+' or clear 'value'`): сообщение показывается, затем окно всё равно закрывается как Cancel — правки теряются
+  без ошибки. Код и стиль те же, что в V1 (`FiltersDialog.xaml.cs`, `App.xaml`).
+- **Как воспроизвести:** любая доска → окно фильтров (Patterns или Records) → добавить фильтр с именем и колонкой → Cancel → «Do you want
+  to save changes?» Yes → App Error; новый фильтр в доске не появился, после перезапуска App — появился.
+- **Варианты:**
+  1. **Рекомендация.** `FiltersDialog.btnClose_OnClick`, путь «Yes»: на время этого щелчка снять `IsCancel` у кнопки Cancel и вернуть его
+     через `Dispatcher.BeginInvoke` после вызова `btnOk_OnClick`. Окно закроет сам `btnOk_OnClick` — с OK, доска применит фильтр; при
+     ошибке проверки окно останется открытым с правками. Escape и Cancel → «No» — как сейчас. Нужна публикация App; отличие от V1 — в [[plan]].
+  2. Только не падать: в `btnOk_OnClick` не ставить `DialogResult`, если окно уже закрыто. App Error уйдёт, но фильтр по-прежнему не
+     появится в доске до перезапуска, а правки при ошибке проверки теряются.
+  3. Оставить как V1.
+- **Решение:** 2026-12-14 пользователь выбрал вариант 1, сделать позже. Отличие от V1 — [[plan]] «Окно фильтров App: Cancel → Yes».
+  2026-12-15 (пользователь) — делать сейчас, выпустить вместе с B20.
+- **Как сделано (2026-12-15):** `FiltersDialog.btnClose_OnClick`, ветка «Yes»: `btnClose.IsCancel = false` → `btnOk_OnClick` →
+  `Dispatcher.BeginInvoke(ClearValue(IsCancelProperty))` — возврат к значению стиля. Возврат ставится в очередь **после** вызова
+  `btnOk_OnClick`: при ошибке проверки его `MessageBoxEx.Error` крутит очередь Dispatcher, и поставленный раньше возврат сработал бы до
+  выхода из Click — окно снова закрылось бы как Cancel. Сборка `AutoCall.WPF.csproj` (Debug, в отдельный каталог) — без ошибок.
+- **Как проверить руками** (локально, Debug App против `https://localhost:7092`, как [[app-testing]]; кнопка — «Open Filters» на панели доски:
+  Carrier/Broker Dispatch — фильтры шаблонов и записей, Accounting — записей):
+
+  | # | Действие | Было (V1) | Ожидается |
+  |---|---|---|---|
+  | 1 | Open Filters → добавить фильтр, имя `B19 test`, колонка Origin, значение `Chicago` → «+» → Cancel → «Do you want to save changes?» Yes | «App Error: DialogResult can be set only…», фильтра на доске нет до перезапуска | окно закрывается без ошибки, `B19 test` сразу в списке фильтров доски; при повторном открытии окна — есть |
+  | 2 | Open Filters → добавить фильтр без имени → Cancel → Yes | «Please enter 'name'», окно закрывается, правки потеряны | «Please enter 'name'», окно **остаётся** открытым с правками; ввести имя → OK — сохранено |
+  | 3 | в фильтре ввести значение колонки без «+» → Cancel → Yes | «Please press '+' or clear 'value'», окно закрывается | сообщение, окно остаётся открытым |
+  | 4 | сразу после шага 2 или 3 (окно открыто) — Esc, затем Cancel | — | оба раза тот же вопрос «Save changes?»; No — окно закрывается, изменения не сохранены (`IsCancel` вернулся) |
+  | 5 | Cancel → No; кнопка OK | как сейчас | как сейчас |
+  | 6 | уборка: Open Filters → удалить `B19 test` → OK | — | — |
+
+  Лог (`autodispatch_log_local`): на шаге 1 — `UI question: Saving: Do you want to save changes? — Yes` → `Dialog FiltersDialog closed: OK`;
+  на шагах 2–3 — `UI error: Please …` без `closed` сразу за ним; записей `DialogResult can be set only` нет.
+- **Проверено в UI 2026-12-15** (пользователь, локально, Debug App с правкой, сессия `34c4b9`, Broker Dispatch, pilipenko.anton@gmail.com):
+  шаг 1 — 09:42:40 `Saving … — Yes` → `Dialog FiltersDialog closed: OK`; шаг 2 — 09:42:57 `Yes` → `UI error: Please enter 'name'`, окно
+  осталось открытым, закрыто только в 09:43:55 по `No`; шаг 3 — 09:45:09 `Yes` → `Please press '+' or clear 'value'`, окно открыто до
+  `No` в 09:45:30; шаг 5 — `No` → `closed: Cancel`. Уборка — последнее сохранение `FiltersColumns` в 09:46:00, `B19 test` в нём нет.
+  «App Error» и `DialogResult can be set only` нет. Нажатие после ошибки проверки (шаг 4) по логу не отличить: Esc или Cancel дают ту же
+  запись `Saving … — No`.
+
+## B20. App: «App Error» при уходе из поля города в карточке груза — Safer не находит место по place_id
+
+- **Статус:** **сделано в коде 2026-12-15 (вариант 1), проверено в UI локально 2026-12-15 (оба пути), не опубликовано.** Разобрано 2026-12-14.
+- **Замечено:** 2026-12-14 13:44:23–13:45:41 UTC (`ClientTime`; в `/Admin/Logs` — 13:44:16–13:45:17), 7 раз за 80 с. Других случаев за всё
+  время нет (`Details LIKE '%RadAutoCompleteBox_LostFocus%'`). **Повтор 2026-12-14 16:40 UTC у agkexpress** — вторая ветка, выбор подсказки
+  из списка (`RadAutoCompleteBox_SearchAddressSelectionChanged`), см. ниже.
+- **Пользователи:**
+
+  | Пользователь | ПК (сессия) | Время UTC |
+  |---|---|---|
+  | lukasz@gta-network.com | Gamemax, Windows NT 10.0.26300, App 1.0.0.5 (`20261214-123616-63202b`) | 2026-12-14 13:44–13:45, 7 раз |
+  | info@agkexpress.com | vladi, Windows NT 10.0.26300, App 1.0.0.5 (`4ca3f6`) | 2026-12-14 16:40:18, 1 раз (выбор из списка) |
+
+- **Симптом в логах:** `Action CreateLoad` → `Dialog EditLoadDialog opened: load new` → 7 пар Error `Unhandled Exception … NullReferenceException
+  at EditBaseLoadControl.RadAutoCompleteBox_LostFocusAsync at …RadAutoCompleteBox_LostFocus` и `UI error: App Error: Object reference not set
+  to an instance of an object.` → `Dialog EditLoadDialog closed: Cancel` (13:45:40). Ошибок сервера рядом нет — `PlaceAutocomplete` и
+  `PlaceDetails` ответили 200.
+- **Что видит пользователь:** в новом грузе при уходе из поля города погрузки или доставки — окно «App Error»; координаты точки не ставятся,
+  Distance не считается. Каждый следующий уход из этого поля — снова «App Error» (сервер кэширует ответ). Пользователь закрыл карточку
+  Cancel (введённое пропало), в 13:46:07 завёл груз заново — 56491 (Avenel, NJ 07001 → Chicago, IL) сохранён в 13:47:59 с координатами.
+- **Причина:** `EditBaseLoadControl.RadAutoCompleteBox_LostFocusAsync` (`EditBaseLoadControl.cs:177`): если в поле город вида «City, ST [ZIP]»,
+  а координат нет, App ищет `PlaceAutocomplete` («адрес, город» или только город, если адреса нет), берёт первую подсказку и запрашивает
+  `PlaceDetails`. `PlaceAutocompleteJsonParser.GetCityAndAddress` при любой ошибке разбора возвращает null, а код сразу берёт
+  `location.Location` (строки 204 и 240) — NullReferenceException. `PlaceDetails` пустой, когда сервер отвечает `{"result": null, "status":
+  "NOT_FOUND"}`: Safer `placeid` вернул `found: false` (`GeocodeService.GetPlaceDetailsAsync`); ответ кэшируется в `_placeCache` до
+  перезапуска сервера.
+  **Проверено 2026-12-14 запросами к Safer:** «Avenel, NJ 07001» — первая подсказка `postal_code` (`ChIJQzTD_WO0w4kRyDQN8RuKzLo`), `placeid` по
+  ней — `found: false`; «433 Blair Road, Avenel, NJ 07001» и «Avenel, NJ» — находятся; другие города с ZIP (Mebane, NC 27302; Chicago, IL
+  60632; Edison, NJ 08837; Dallas, TX 75201) — `found: true`. Avenel — не город, а часть Woodbridge Township.
+  **Почему Safer не находит (2026-12-15, ответ и код Safer `D:\Develop\Safer\Source`):** подсказки (`geo/google/autocomplete`) — только текст и
+  place_id, координат в них нет by design; координаты даёт второй запрос `geo/google/placeid` (`GeoService.GetByPlaceIdAsync`). На этот
+  place_id Safer отвечает `{"found": false, "location_type": "APPROXIMATE"}`: Google ответил с координатами (центр индекса 07001), но
+  `ConverterGeoResponse.Apply` берёт город только из компонента `locality`, а улицу — из `street_number`/`route`; у индекса 07001 нет ни того,
+  ни другого (Avenel у Google не `locality`), `ConverterGeo.HasComponents` = false — ответ забракован как «админ. граница вместо адреса», без
+  координат. Отказ закэширован в Safer навсегда (алиас place_id с `LocationType`), поэтому повторяется каждый раз. У Edison 08837 `locality`
+  есть — проходит.
+  Как подсказки выглядят в окне: в поле Address строка = `main_text` (совпавшая с вводом часть жирным) + `secondary_text` серым; для «Avenel,
+  NJ 07001» — «07001 Avenel, NJ, USA», «NJ Tpke Avenel, NJ 07001, USA», «Avenel Street Avenel, NJ 07001, USA». Ломается первая (почтовый индекс),
+  остальные две находятся. Что именно было введено, в логе
+  нет; «Avenel, NJ 07001» без адреса — версия по грузу 56491, заведённому сразу после (погрузка Avenel, NJ 07001).
+  Код App как в V1 (отличие — `LocationConverter.ToVm` вместо `_mapper.Map`). В V1 `PlaceDetails` шёл в Google Places напрямую; Google на
+  place_id из своей подсказки обычно отвечает OK — вероятно, поэтому в V1 этого не было видно (лог App V1 в БД не пишется, не проверено).
+  Тот же null без проверки — в `RadAutoCompleteBox_SearchAddressSelectionChanged` (строки 314–328, выбор подсказки из выпадающего списка):
+  выбор «Avenel, NJ 07001, USA» из списка тоже даёт «App Error» (проверено локально 2026-12-15, строка 319). **Подтверждено в бою 2026-12-14 16:40 (agkexpress):**
+  `Action CreateLoad` 16:38:48 → `Dialog EditLoadDialog error shown: Invalid Destination: ''` 16:39:18 → Error `NullReferenceException at
+  EditBaseLoadControl.RadAutoCompleteBox_SearchAddressSelectionChanged at EditContainerLoadControl.RadAutoCompleteBox_SearchAddressSelectionChanged`
+  и `UI error: App Error: Object reference…` → груз сохранён в 16:41:17 — 21845 (168 Regal Row, Dallas, TX 75247 → Plainview, NY), с
+  координатами и Distance 1597: пользователь выбрал другую подсказку. Какую подсказку выбрал до ошибки, в логе нет; подсказки для итоговых
+  точек 21845 (Plainview, NY; Dallas, TX 75247; 168 Regal Row) Safer `placeid` сейчас находит. Avenel (`ChIJQzTD_WO0w4kRyDQN8RuKzLo`) при
+  повторной проверке 2026-12-14 — по-прежнему `found: false`: сбой Safer на этом place_id постоянный, не разовый.
+- **Варианты:**
+  1. **Рекомендация.** App: в `RadAutoCompleteBox_LostFocusAsync` и `RadAutoCompleteBox_SearchAddressSelectionChanged` при пустом ответе
+     `PlaceDetails` точку не менять и писать Warning с place_id и строкой поиска. Поле остаётся без координат — как сейчас, когда подсказок
+     нет; пользователь выбирает место из списка или на карте. Можно добавить: в LostFocus пробовать следующую подсказку. Нужна публикация
+     App; отличие от V1 — записать в [[plan]].
+  2. Safer (свой сервис на том же хосте): в `placeid` не браковать ответ Google без города и улицы (индекс) — отдавать координаты,
+     и удалить отрицательный алиас этого place_id. Вне этого репозитория; NullReferenceException в App не закрывает (другой пустой ответ —
+     та же ошибка). Учесть: при выборе такой подсказки в Address App подставит в Origin пустой город (`GetCityAndAddress` собирает город только
+     из `locality`) — координаты будут, город сотрётся.
+  3. Оставить: два случая за всё время (lukasz и agkexpress, 2026-12-14). Обход — ввести город без ZIP или адрес до города, выбрать
+     другую подсказку.
+- **Решение:** 2026-12-15 (пользователь) — вариант 1, проверка пустого ответа в App. Отличие от V1 — [[plan]] «Пустой ответ PlaceDetails в
+  карточке груза». Вариант 2 (Safer) не выбран.
+- **Как сделано (2026-12-15):** `EditBaseLoadControl.cs` App, три места — уход из поля точки погрузки и доставки
+  (`RadAutoCompleteBox_LostFocusAsync`) и выбор подсказки адреса (`RadAutoCompleteBox_SearchAddressSelectionChanged`): если
+  `GetCityAndAddress` вернул null — точка (город, адрес, координаты) не меняется, Distance не пересчитывается, Warning
+  `Place details not found: place_id {placeId}, search '{строка поиска}'` (при выборе — `selected '{текст подсказки}'`); строки помечены
+  `// B20`. Следующую подсказку не пробуем. На Carrier History (`DispatchCarrierHistoryBoard.LoadPlaceAsync`) проверка уже была.
+  Сборка `AutoCall.WPF.csproj` (Debug, в отдельный каталог — запущенный App держит `bin`) — без ошибок. Проверка — таблица ниже, колонка
+  «После варианта 1»; при выборе подсказки в поле Address, вероятно, останется её текст «Avenel, NJ 07001, USA» (`DisplayMemberPath` =
+  `description`, не проверено), город и координаты — прежние.
+- **Проверено в UI 2026-12-15** (пользователь, локально, Debug App с правкой, сессия `5a1595`, pilipenko.anton@gmail.com): «App Error» нет.
+  В логе: 09:24:05 Warning `Place details not found: place_id ChIJQzTD_WO0w4kRyDQN8RuKzLo, selected 'Avenel, NJ 07001, USA'` (шаг 5); затем
+  карта выбора места (`Select location link`) открылась на центре по умолчанию 40.208977, -101.428185 — точки у груза нет, как задумано; в
+  09:25 — на 40.57253, -74.25073 (подсказка «NJ Tpke, Avenel, NJ 07001» — Safer её находит). `NullReferenceException` после перезапуска App нет.
+  Шаги 1–2 (новая карточка, Address пустой, Origin `Avenel, NJ 07001`, уход из поля и повтор) — 09:30:21, 09:30:26, 09:30:30 три Warning
+  `Place details not found: place_id ChIJQzTD_WO0w4kRyDQN8RuKzLo, search 'Avenel, NJ 07001'`, «App Error» нет; в 09:31:26 шаг 5 повторён в
+  новой карточке — снова Warning `selected …`. **Оба пути проверены.** Осталось: публикация App. Попутно в 09:28–09:29 — минута ошибок
+  локального SQL Express (`Execution Timeout`, `Connection Timeout`, `server was not found`; App — `Connection lost`, через 69 с
+  `Connection restored`), так же в 08:54 при входе — среда разработки, к B20 не относится.
+- **Как проверить руками** (2026-12-15). Локальный Web ходит в тот же Safer (ключ из `appsettings.Development.json` 2026-12-14 дал для
+  этого place_id `found: false`) — воспроизводится локально: Debug App против `https://localhost:7092`, копия DDM, Anton Gmail, как в
+  [[app-testing]]; можно и на проде под тестовым логином pilipenko.anton@gmail.com (Cancel ничего не сохраняет, в логе останутся Error).
+  Поиск координат запускается при уходе из любого поля точки — Shipper, Address, Origin (у всех `Tag` = Origin; так же для доставки);
+  ошибка — только при пустом Address (иначе ищется «адрес, город» и находится).
+
+  | # | Действие | Сейчас | После варианта 1 |
+  |---|---|---|---|
+  | 1 | New Load, Address погрузки пустой, Origin `Avenel, NJ 07001` (из списка прошлых грузов не выбирать, Esc) → щелчок в другое поле | «App Error: Object reference not set…», рамка Origin красная, галочки нет | без App Error, рамка красная, Warning в логе |
+  | 2 | снова войти в Origin (или Shipper) и выйти | ещё «App Error» | так же без ошибки |
+  | 3 | Origin `Avenel, NJ` → выйти | галочка | галочка |
+  | 4 | Address `433 Blair Road`, Origin `Avenel, NJ 07001` → выйти | галочка | галочка |
+  | 5 | Address погрузки: набрать `Avenel, NJ 07001`, выбрать подсказку «Avenel, NJ 07001, USA» | «App Error» (`SearchAddressSelectionChanged`, строка 319) | без App Error, точка не меняется, Warning |
+  | 6 | Cancel | — | — |
+
+  Смотреть: окно App Error; `/Admin/Logs` (локально `autodispatch_log_local`) — Error `Unhandled Exception … NullReferenceException at
+  EditBaseLoadControl.RadAutoCompleteBox_LostFocusAsync` и `UI error: App Error …`; файл лога App `%AppData%\AutoDispatch\logs`. Если на шаге 1
+  ошибки нет — сначала проверить, что Safer по-прежнему отвечает `found: false` на `placeid` `ChIJQzTD_WO0w4kRyDQN8RuKzLo`.
+  Подсказки в полях: в **Shipper** и **Origin** — только прошлые грузы своей компании (`SearchLoads`), не Google; в локальной копии грузов
+  с Avenel нет — список не появляется, так и должно быть. Подсказки Google (Safer) — только в поле **Address**: через ~1 с после ввода
+  (на «Avenel» Safer отдаёт 5, на «Avenel, NJ 07001» — 3, проверено 2026-12-15).
+  **Воспроизведено локально 2026-12-15** (пользователь, сессия `9d6e07`, App Debug против `https://localhost:7092`): шаги 1–2 — 4 «App Error»
+  в 08:56–08:59 UTC с тем же стеком (подсказок на «Avenel» в поле Origin не было — прошлых грузов с Avenel нет, см. выше). Шаг 5: в поле
+  Address подсказки Google есть, выбор «Avenel, NJ 07001, USA» — «App Error» в 09:02:42, `NullReferenceException at
+  EditBaseLoadControl.RadAutoCompleteBox_SearchAddressSelectionChanged in EditBaseLoadControl.cs:319` (`Model.Load.OriginCity = location.City`).
+  Оба пути подтверждены.
+
 ## Наблюдения (не баги)
+
+- **2026-12-14 00:00 – 2026-12-15 04:43 UTC (разбор 2026-12-14; понедельник; контейнер `666956f` вручную перезапущен в 08:28, сервер
+  `4c5b2b0` с 10:06; App 1.0.0.5 — все 14 запусков, записей `outdated App` нет).** Error 22, Fatal нет, Warning 52. Работали
+  lukasz@gta-network.com (6 сессий App), info@agkexpress.com (5), szymon@ddmlogistics.com (1), тестовый pilipenko.anton@gmail.com (4);
+  482 сохранения грузов, 45 отправок confirmation (90 записей `ConfirmationSend`, делить на 2), 43 подписи. Ошибки: B19 (3 записи, тест),
+  B20 — lukasz 7 раз (14 записей) и повтор у agkexpress через выбор подсказки из списка (2 записи, см. B20). B18 не повторился: 41 Create
+  Confirmation и 32 Create BOL без ошибок. Остальное:
+  - Обе прочие Error — разовые: `latlng` Brokersnapshot 500 в 17:12 (точка 33.52047, -86.87836) и следом `LoadNameOfLocation[3]`;
+    `UI error: Pro# 'IE006409' already exists Load#: 56498` (lukasz, 21:51) — проверка формы V1.
+  - **Страница `/Confirmation` после доставки (`4c5b2b0`) работает в бою:** подписанные доставленные грузы открылись карриерам со
+    страницей «was signed» вместо Error — 12922 (11:17), 56442 (13:21), 21785 (13:24 и 17:20); 21785 и 12922 до правки давали Error.
+    Неподписанный доставленный — Error, как решено (как V1), 2 груза:
+    - 56444 (lukasz): confirmation отправлен 2026-12-10, не подписан, доставлен 2026-12-14 14:19; карриер открыл ссылку в 17:52 дважды —
+      Error. Реакции диспетчера в логе нет.
+    - 56418 (lukasz): доставлен 2026-12-10 19:19 без подписи; карриер открыл ссылку 22:59 дважды — Error. В 23:04 lukasz сделал Undo
+      (`UndoApply: BookedLoad` — вернулся снимок 2026-12-10 19:19:02: Picked Up, карриер в `DatCompanyId`) и Resend Confirmation, в
+      23:11 карриер подписал. Груз сейчас снова Picked Up на Broker Dispatch — доставку нужно отметить заново. То есть случай «карриер
+      хочет подписать после доставки» в первый же день; обход — Undo доставки. Расширять ли правку на неподписанные — решает пользователь
+      ([[plan]] «Страница confirmation после доставки»).
+  - B9 не повторился: 9 `Confirmation reset`, `Confirmation kept` нет, у всех `appCopyIsOlder: false`. Законные: снятие карриера 21835,
+    56496, 56498, 21850; смена ставки 21824 (agkexpress, LineHaul 2600 → 2750, подписан заново в 16:53); повторная отправка 56503, 56507
+    (пара SaveLoad и ConfirmationSend), 56495.
+    **56495 — подпись потеряна гонкой с повторной отправкой.** lukasz отправил confirmation на emma@northsf.net в 14:58:51; карриер
+    подписал в 14:59:39 (сервер); `Action ResendConfirmation` в App — в 14:59:39.96 (`ClientTime`), то есть в ту же секунду; в 14:59:47
+    ушла повторная отправка на dispatch@northsf.net и emma@northsf.net и сбросила подпись (`reset: signature`, через 12 с после подписи).
+    До 04:43 следующего дня карриер повторно не подписал; диспетчер работал с грузом дальше (трекер, BOL). Сброс подписи при повторной
+    отправке — логика V1 (новая отправка = новый документ на подпись), это не B9 (копия не старше). Похоже, диспетчер хотел только
+    добавить адрес и подписи ещё не видел. Если повторится — решать, считать ли это багом.
+  - B16: автоматических выключений трекера нет (снятий карриера с активным трекером не было).
+  - B10, старт App: agkexpress 9,2–13,7 с, szymon 18,2 с, lukasz 13,1–24,9 с (PC, Gamemax, ноутбук Kritika Basant — 22–25 с). `LoadLoads`:
+    lukasz 22,8–23,0 МБ, agkexpress 33,1 МБ.
+  - Серверный `Slow request SaveLoads: 5.6 s` (lukasz, 56500, 15:12) — одновременно с 56501 с другого ПК, один раз.
+  - Обрывы связи: agkexpress `4ca3f6` (ПК vladi, App оставлен на ночь) — 15 `Connection lost: Response: The operation was canceled`
+    14:09–04:34; `An error occurred while sending the request` — 6 (agkexpress и lukasz); 502 у agkexpress в 10:06 — перезапуск при выкладке.
+  - Прочее: софтфон не настроен (agkexpress `SipLogin is empty` ×3, szymon `MicroSIP is not running`); `history-cleanup` 1 мин 19 с — норма
+    (B3); `SignIn failed: pilipenko.anton@gmail.com` — тестовый вход. `LoadWaiting`, `Dispatch company saved`, `UpdateLocation: request
+    without load`, `Request distance` — записей нет.
 
 - **2026-12-11 00:00 – 2026-12-14 05:05 UTC (разбор 2026-12-14; пятница и выходные, сервер `666956f` без перезапусков, App 1.0.0.5).**
   Error 2, Fatal нет, Warning 185 (около 100 из них — ночь на 2026-12-11 у lukasz OFFICE23 `71b56f`, уже разобрана в записи ниже).
@@ -924,7 +1127,7 @@
     карриера не проверяет и работает. **Воспроизведено локально 2026-12-14** (копия DDM, груз 13178, карриер Jasko Enterprises): Create
     Confirmation → подпись → Create BOL → At The Pick Up → Picked Up → Delivered. После этого `/Confirmation/?LoadId=…` показывает «Something
     went wrong...», в логе — `Load 13178:… DatCompanyId is NULL`; `/Confirmation/Download/…` — 200, PDF 437 708 байт.
-    **Решено 2026-12-14 (пользователь), сделано в коде, не опубликовано:** у подписанного груза страница берёт карриера из
+    **Решено 2026-12-14 (пользователь), сделано в коде, опубликовано 2026-12-14 (сервер `4c5b2b0`):** у подписанного груза страница берёт карриера из
     `HistoryDatCompanyId`, если `DatCompanyId` пуст; неподписанный доставленный — Error, как V1 ([[plan]] «Страница confirmation после
     доставки»). Тест `29_ConfirmationDelivered` против старого сервера: подписанный 13178 — Error (воспроизведено), неподписанный — Error.
     После перезапуска сервера с правкой: `29_ConfirmationDelivered` и `10_PublicSite` — 5 из 5; пользователь проверил вручную — страница

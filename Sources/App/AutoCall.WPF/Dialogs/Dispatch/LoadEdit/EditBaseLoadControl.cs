@@ -200,10 +200,15 @@ namespace AutoCall.WPF.Dialogs.Dispatch.UserControls {
                         if (String.IsNullOrEmpty(placeId) == false) {
                             var result = await _helperService.GetPlaceDetails(placeId);
                             QueryLoadDto location = PlaceAutocompleteJsonParser.GetCityAndAddress(result);
-                            using (SyncOrigin()) {
-                                Model.Load.OriginLocation = LocationConverter.ToVm(location.Location);
+                            if (location == null) {
+                                // B20 (AI/wiki/bugs.md): место по place_id не найдено — точку не трогаем
+                                _l.w("Place details not found: place_id {0}, search '{1}'", placeId, searchString);
+                            } else {
+                                using (SyncOrigin()) {
+                                    Model.Load.OriginLocation = LocationConverter.ToVm(location.Location);
+                                }
+                                CalcDistance();
                             }
-                            CalcDistance();
                         }
                     } else {
                         if (withoutAddress == false) {
@@ -236,8 +241,13 @@ namespace AutoCall.WPF.Dialogs.Dispatch.UserControls {
                         if (String.IsNullOrEmpty(placeId) == false) {
                             var result = await _helperService.GetPlaceDetails(placeId);
                             var location = PlaceAutocompleteJsonParser.GetCityAndAddress(result);
-                            using (SyncDestination()) {
-                                Model.Load.DestinationLocation = LocationConverter.ToVm(location.Location);
+                            if (location == null) {
+                                // B20 (AI/wiki/bugs.md): место по place_id не найдено — точку не трогаем
+                                _l.w("Place details not found: place_id {0}, search '{1}'", placeId, searchString);
+                            } else {
+                                using (SyncDestination()) {
+                                    Model.Load.DestinationLocation = LocationConverter.ToVm(location.Location);
+                                }
                             }
                         }
                     } else {
@@ -313,6 +323,12 @@ namespace AutoCall.WPF.Dialogs.Dispatch.UserControls {
                         //ui.IsEnabled = false;
                         var result = await _helperService.GetPlaceDetails(placeId);
                         var location = PlaceAutocompleteJsonParser.GetCityAndAddress(result);
+                        if (location == null) {
+                            // B20 (AI/wiki/bugs.md): место по place_id не найдено — точку не трогаем
+                            _l.w("Place details not found: place_id {0}, selected '{1}'", placeId,
+                                (string)((JObject)e.AddedItems[0])["description"]);
+                            return;
+                        }
                         switch ((CacheLoadIndexType)ui.Tag) {
                             case CacheLoadIndexType.Origin:
                                 using (SyncOrigin()) {
