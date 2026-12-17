@@ -172,7 +172,7 @@ public class CoordsResponse {
 public class PositionResponse {
     public string driver_phone { get; set; }
     public string type { get; set; }
-    public float rotation { get; set; }
+    public float? rotation { get; set; } // null у позиции из браузера (bugs B22)
     public string address { get; set; }
     public float latitude { get; set; }
     public float longitude { get; set; }

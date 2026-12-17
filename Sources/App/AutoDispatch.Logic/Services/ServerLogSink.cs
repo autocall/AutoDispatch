@@ -17,7 +17,7 @@ namespace AutoDispatch.Logic.Services;
 /// <summary>
 ///     Serilog-sink: записи Information+ пачками на сервер (Api/Logs). До Attach копит в очереди (MaxQueue, старое вытесняется),
 ///     после — шлёт раз в Interval по MaxBatch; неотправленная пачка ждёт следующей попытки (сеть, 5xx, 401 до повторного входа), отказ 4xx выбрасывает её.
-///     Защита от спама: одно и то же сообщение (уровень + шаблон + тип исключения) не больше MaxPerKey в минуту, остальное
+///     Защита от спама: одно и то же сообщение (уровень + текст + тип исключения) не больше MaxPerKey в минуту, остальное
 ///     считается и уходит одной строкой «repeated N more times»; общий потолок MaxPerMinute, сверх — «dropped N».
 ///     Сам sink в лог не пишет: иначе зациклится </summary>
 public sealed class ServerLogSink : ILogEventSink, IDisposable {
@@ -78,7 +78,8 @@ public sealed class ServerLogSink : ILogEventSink, IDisposable {
                     _dropped++;
                     return;
                 }
-                var key = $"{logEvent.Level}|{logEvent.MessageTemplate.Text}|{logEvent.Exception?.GetType().Name}";
+                // B21 (AI/wiki/bugs.md): ключ — готовый текст, а не шаблон: у всех команд и вопросов ленты действий шаблон один (V3 — шаблон)
+                var key = $"{logEvent.Level}|{entry.Message}|{logEvent.Exception?.GetType().Name}";
                 if (_keys.TryGetValue(key, out var state) && now - state.Started < Window) {
                     state.Count++;
                     if (state.Count > MaxPerKey) {
