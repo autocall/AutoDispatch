@@ -27,6 +27,7 @@ using AutoDispatch.Web.Data.Identity;
 using AutoDispatch.Web.Logic;
 using AutoDispatch.Web.Logic.Mapping;
 using AutoDispatch.Web.Logic.Monitoring;
+using AutoDispatch.Web.Logic.Services;
 using AutoDispatch.Web.Logic.Services.Dispatch;
 using AutoDispatch.Web.Server.BackgroundServices;
 using AutoDispatch.Web.Server.Identity;
@@ -178,16 +179,24 @@ public class Program {
         app.UseMiddleware<RequestContextMiddleware>();
         app.UseMiddleware<AppVersionMiddleware>();
         app.UseAuthorization();
-        // для внешнего мониторинга доступности (AI/wiki/deploy.md): процесс отвечает и обе БД доступны; без авторизации
+        // для внешнего мониторинга доступности (AI/wiki/deploy.md): процесс отвечает, обе БД доступны и /files — том документов (B23);
+        // без авторизации
         app.MapGet("/health", async (AdDbContext db, AdLogDbContext logDb, CancellationToken cancellation) => {
             var dbOk = await db.Database.CanConnectAsync(cancellation);
             var logOk = await logDb.Database.CanConnectAsync(cancellation);
-            if (dbOk && logOk) {
+            var filesOk = MetricService.IsDocumentsVolume();
+            if (dbOk && logOk && filesOk) {
                 return Results.Text("OK");
             }
-            _l.e($"Health: database {(dbOk ? "OK" : "unavailable")}, log database {(logOk ? "OK" : "unavailable")}");
-            return Results.Text($"database {dbOk}, log database {logOk}", statusCode: StatusCodes.Status503ServiceUnavailable);
+            _l.e($"Health: database {(dbOk ? "OK" : "unavailable")}, log database {(logOk ? "OK" : "unavailable")}" +
+                (filesOk ? "" : ", wrong documents disk"));
+            return Results.Text($"database {dbOk}, log database {logOk}" + (filesOk ? "" : ", wrong documents disk"),
+                statusCode: StatusCodes.Status503ServiceUnavailable);
         });
+        if (MetricService.IsDocumentsVolume() == false) {
+            _l.e($"Wrong documents disk: {AppSettings.FilesPath} is on the system disk (same as {AppSettings.LogsPath}). " +
+                "Mount the volume and restart the container");
+        }
         app.MapControllers();
         app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 

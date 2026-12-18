@@ -54,7 +54,7 @@ public class MetricService : BaseService {
         var now = DateTime.UtcNow;
         var metrics = UnitOfWork.LogContext.GetTable<Metric>();
         var dayAgo = now.AddDays(-1);
-        var result = new ServerStatsDto { MemoryMb = MemoryMb() };
+        var result = new ServerStatsDto { MemoryMb = MemoryMb(), DocumentsVolumeOk = IsDocumentsVolume() };
 
         var peakSince = startedAtUtc > dayAgo ? startedAtUtc : dayAgo;
         result.MemoryPeakMb = await metrics.Where(e => e.MetricId == MetricTypeEnum.WebMemory && e.DateTime >= peakSince)
@@ -89,6 +89,28 @@ public class MetricService : BaseService {
     }
 
     private static int MemoryMb() => (int)(Environment.WorkingSet / (1024 * 1024));
+
+    /// <summary>
+    ///     FilesPath — том документов, а не каталог на системном диске (B23): на хосте документы — отдельный том EBS, а логи — системный
+    ///     диск; на одном разделе с LogsPath — контейнер стартовал раньше тома и взял пустую точку монтирования. Только Linux (контейнер):
+    ///     у разработчика оба каталога могут быть на одном диске. Проверяют /Admin/Monitor, /health и старт сервера </summary>
+    public static bool IsDocumentsVolume() {
+        if (OperatingSystem.IsLinux() == false) {
+            return true;
+        }
+        var mountinfo = File.ReadAllLines("/proc/self/mountinfo");
+        return GetDevice(AppSettings.FilesPath, mountinfo) != GetDevice(AppSettings.LogsPath, mountinfo);
+    }
+
+    /// <summary>
+    ///     Раздел (major:minor) каталога по строкам /proc/self/mountinfo — точка монтирования с самым длинным совпадающим префиксом.
+    ///     Поля строки: id, родитель, major:minor, корень в разделе, точка монтирования, … </summary>
+    public static string GetDevice(string path, IEnumerable<string> mountinfo) {
+        var dir = path.TrimEnd('/');
+        return mountinfo.Select(e => e.Split(' '))
+            .Where(e => dir == e[4] || dir.StartsWith(e[4].TrimEnd('/') + "/"))
+            .MaxBy(e => e[4].Length)?[2];
+    }
 
     /// <summary>
     ///     Закрытые минуты — в таблицу Metric </summary>

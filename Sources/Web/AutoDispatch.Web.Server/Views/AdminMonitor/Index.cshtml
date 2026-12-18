@@ -27,6 +27,13 @@
                 @if (server.MemoryPeakMb is { } peak) { <span class="opacity-70">· peak 24 h @peak MB</span> }
                 @if (server.MemoryDayAgoMb is { } dayAgo) { <span class="opacity-70">· 24 h ago @dayAgo MB</span> }
             </p>
+            @* B23: контейнер стартовал раньше тома — /files пустой каталог на системном диске, там же, где /logs *@
+            @if (server.DocumentsVolumeOk == false) {
+                <p class="text-error" title="@AppSettings.FilesPath is on the system disk (same as @AppSettings.LogsPath): the container started before the documents volume was mounted. sudo mount -a &amp;&amp; docker restart autodispatch.web">
+                    <span class="badge badge-soft badge-sm badge-error">Failed</span>
+                    Wrong documents disk — mount the volume and restart the container
+                </p>
+            }
             @if (server.DiskTotalMb > 0) {
                 <p title="Whole partition with the documents (@AppSettings.FilesPath), not only the documents">
                     <span class="badge badge-soft badge-sm @StepBadge(MetricConverter.DiskStep(server.DiskPercent))">@server.DiskPercent%</span>

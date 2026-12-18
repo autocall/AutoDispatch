@@ -17,6 +17,10 @@ public class ServerStatsDto {
     public int? MemoryDayAgoMb { get; set; }
 
     /// <summary>
+    ///     FilesPath не на системном диске (не на одном разделе с LogsPath); false — смонтирован не тот диск (B23) </summary>
+    public bool DocumentsVolumeOk { get; set; }
+
+    /// <summary>
     ///     Раздел с документами; 0 — не определяется </summary>
     public long DiskTotalMb { get; set; }
     public long DiskFreeMb { get; set; }
