@@ -150,6 +150,52 @@
    значений; шаблоны RTF и логотипы — «changed» с размером; Customizes — добавлены / удалены / изменены. Нужно, чтобы при сбое писем компании было
    видно, кто и когда менял SMTP или шаблон.
 
+## 5. Ответы CarrierView (решено 2026-12-18)
+
+**Статус:** сделано в коде и проверено локально 2026-12-18, не опубликовано. Меняется только логирование.
+
+Зачем: отказ CarrierView на Enable Tracker приходит с HTTP 200 и `success: false`; сервер превращал его в `InfoException` (не логируется) —
+в логе был только `UI error: locations.0.address: …` от App, без `error_code` и ответа ([[bugs]] B24: 17-12 — 22 отказа, HTTP-ошибок
+`CarrierView [код]` — 0). Ответы на изменение и выключение трекера не писались вовсе, тело webhook — тоже (3 862 за 17-12, из них 259 с изменением).
+
+| Что | Где в коде | Запись |
+|---|---|---|
+| Ответ на создание, изменение, выключение трекера | `CarrierViewWebService.SendCoreAsync` (параметр `what`; `DescribeResponse`); общий `BaseResponse` у `Response`/`Response2` | успех — Information `CarrierView CreateLoad: load 56578 — OK`, отказ — **Error** (решение пользователя: вместе с `UI error` App — две Error на отказ) `CarrierView CreateLoad: load 56578 — rejected (error_code): поле: текст; …`; Details — ответ целиком. Также `EditLoad: tracker N`, `DisableLoad: tracker N`. Чтение (`GetLoad`, `last-position`) — как было, их пишет `SyncCarrierViewTracker` |
+| Запрос на выключение трекера | `CarrierViewWebService.DeleteLoadAsync` | Information `CarrierView DisableLoad: tracker N` (как у создания и изменения) |
+| Тело webhook при изменении | `DispatchService.CarrierViewUpdateLocationAsync` | Details у строки `UpdateLocation: {телефон} {груз} {тип} ({статусы})` — модель webhook (решение пользователя: только при изменении, ~260 в день; каждое — ~3,9 тыс. по 1–2 КБ) |
+| Ошибка обработки webhook | `CarrierViewController.UpdateLocation` | Error `UpdateLocation: {тип}: {текст}`, Details — исключение (`ExceptionFormatter`) и сырое тело; исключение записи не передаётся — `DetailsEnricher` перекрыл бы им Details |
+| **Тег CarrierView на `/Admin/Logs`** (решено 2026-12-18, пользователь: «отдельный тег для ответов CarrierView») | `CarrierViewWebService.LogScope = "carrierview"` — `_l.Scope` вокруг всего `SendAsync` (строка запроса перенесена туда же, текст прежний); `SyncCarrierViewTracker` — строка с ответами и две Error; подпись — `LogsIndexViewModel.ScopeLabels` | Scope `carrierview`, тег «CarrierView» в строке Source (теги — Scope за 7 дней, появится после первой записи): запросы создания, изменения, выключения трекера, ответы на них, HTTP-ошибки и ошибки разбора, `Debug: not sent`, Sync. **Webhook (позиции, `UpdateLocation`, `Tracker disabled automatically`) — без тега:** ~3,9 тыс. в день завалили бы ответы |
+
+HTTP-ошибки (не 2xx) — как было: Error `CarrierView [код] {метод} {url}: {ответ}`. Проверено 2026-12-18: тест `32_CarrierViewLog` (строка
+отказа, несколько полей, без `errors`, успех), `26_TrackerWithoutCarrier` — строка `CarrierView DisableLoad` и `Debug: not sent` со Scope
+`carrierview`, ошибка webhook без `position` (Details с `NullReferenceException` и телом, груз не меняется), Test03 — тег «CarrierView» на
+`/Admin/Logs` и по нему строка выключения трекера, строк webhook нет; весь набор — 129 из 129 (до Test03), затем тесты CarrierView 7 из 7.
+В Debug запись в CarrierView не уходит (`IsBlockedInDebug`), поэтому строки ответа на отказ и успех локально не видны — проверятся в бою на
+первом Enable Tracker (решение пользователя 2026-12-18: локально заглушку не делать, проверить на продакшене).
+
+## 6. Фоновые задачи (решено 2026-12-18)
+
+**Статус:** сделано в коде 2026-12-18, не опубликовано. Зачем: в `/Admin/Logs` с 30.11 ~5 000 строк `load-send-sms iteration done` и
+~5 000 `load-waiting iteration done` (по 288 в сутки) и строки `started` на каждый старт, а полезного за это время — 0 SMS складу и 0 переводов в
+Waiting. `BaseBackgroundService.LogIterations = false` теперь убирает и строку `started`: остаются сбой (Error), итерация дольше
+`BackgroundSlowIteration` (Warning) и то, что пишет сама задача. Все задачи, выключенные BNSF и SMS складу и как их включить — [[background-jobs]].
+
+| Задача | Было | Стало |
+|---|---|---|
+| `load-send-sms` | `started` + итерация раз в 5 мин | выключена `AppSettings.LoadSendSmsEnabled = false` (решение пользователя): не регистрируется, грузы не помечаются `SendSms`. Включённая — без строк итераций, только `SMS sent to …` / ошибки Bandwidth (`SmsWebService`) |
+| `load-waiting` | `started` + итерация раз в 5 мин | без строк итераций, только `LoadWaiting: N loads → Waiting` (п. 4.6) |
+| `metrics` (сервер) | `started` (итерации уже не писались) | только сбой и долгая итерация |
+| `bnsf-refresh` | `started` + итерация раз в 30 мин при выключенном флаге | выключенный не регистрируется |
+| `activity` | `started` + итерация раз в 5 мин (~2 100 строк за 7 дней) | только сбой и долгая итерация |
+| `history-cleanup` | `started` + итерация раз в сутки | без изменений — раз в сутки, видно время следующего запуска |
+
+`Metrics report failed` / `was not accepted by the server` — это App (`MetricsReporter`, scope `app`), не сервер: одна Warning на обрыв связи,
+до восстановления. Оставлены: 160 + 14 за 02–18.12, в Details причина — у lukasz 113 раз `No such host is known` (DNS), у других обрывы
+соединения и таймауты 15 с; по ним видно, когда App терял сервер.
+
+Теги scope в `/Admin/Logs` (`LogService.GetScopesAsync`) — scope записей за последние 7 дней, поэтому `bnsf-refresh` и `load-send-sms`
+пропадут из списка сами через 7 дней после публикации; `load-waiting`, `metrics` и `activity` — тоже, пока задача ничего не пишет, и вернутся с первой записью.
+
 ## Решено в других задачах
 
 - App теряет текст ошибки в `_l.e("Filter_TextChanged", result.ErrorMessage)` (`CensusOfCompaniesDialog`, `EditBaseLoadControl`,

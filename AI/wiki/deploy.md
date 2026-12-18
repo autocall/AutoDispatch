@@ -44,7 +44,7 @@ nginx + Let's Encrypt на хосте, секреты только в `appsettin
 4. `certbot --nginx -d dispatch.myautocall.net --redirect` — после смены DNS. Сертификат на новом хосте — до 2027-03-01, `certbot.timer` активен.
 5. `appsettings.Production.json` из `Deploy/AutoDispatch.Web/appsettings.Production.json.example` (при переезде — копия со старого хоста).
 6. `Scripts/publish-autodispatch-web.ps1`; проверка `curl /Test`, `docker --context autodispatch-aws logs`. Два контейнера на одной БД не
-   запускать — фоновые задачи (SMS `LoadSendSms`, `LoadWaiting`, чистка истории) выполнились бы дважды.
+   запускать — фоновые задачи (`LoadWaiting`, чистка истории; SMS `LoadSendSms` — если включить) выполнились бы дважды ([[background-jobs]]).
 
 ## Первая публикация — 2026-11-13
 

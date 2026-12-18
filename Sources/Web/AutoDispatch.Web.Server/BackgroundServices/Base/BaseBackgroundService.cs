@@ -7,7 +7,7 @@ namespace AutoDispatch.Web.Server.BackgroundServices;
 
 /// <summary>
 ///     Цикл с интервалом; на каждую итерацию свой scope и ServicesHost; ошибка логируется, цикл продолжается.
-///     В лог: запуск со временем до первой итерации, каждая итерация с длительностью (LogIterations), долгая — warning </summary>
+///     В лог: запуск со временем до первой итерации и каждая итерация с длительностью (LogIterations), долгая — warning, сбой — error </summary>
 public abstract class BaseBackgroundService : BackgroundService {
 
     protected readonly IServiceProvider ServiceProvider;
@@ -19,7 +19,8 @@ public abstract class BaseBackgroundService : BackgroundService {
     protected abstract string Name { get; }
 
     /// <summary>
-    ///     Запись о каждой выполненной итерации — по ним видно, что задача жива; false — у частых (метрики раз в 20 с) </summary>
+    ///     Запись о запуске и каждой выполненной итерации — по ним видно, что задача жива; false — у частых (метрики раз в 20 с,
+    ///     задачи раз в 5 мин): в лог только сбой, долгая итерация и то, что пишет сама задача </summary>
     protected virtual bool LogIterations => true;
 
     protected BaseBackgroundService(IServiceProvider serviceProvider) {
@@ -27,8 +28,10 @@ public abstract class BaseBackgroundService : BackgroundService {
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
-        using (_l.Scope(Name)) {
-            _l.i($"{Name} started, next run in {StringExtension.ToString(Interval)}");
+        if (LogIterations) {
+            using (_l.Scope(Name)) {
+                _l.i($"{Name} started, next run in {StringExtension.ToString(Interval)}");
+            }
         }
         while (stoppingToken.IsCancellationRequested == false) {
             try {

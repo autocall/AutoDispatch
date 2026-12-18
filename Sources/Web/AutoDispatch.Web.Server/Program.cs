@@ -135,8 +135,9 @@ public class Program {
         // джобы dispatch (V1 Quartz, AI/wiki/plan.md)
         services.AddHostedService<HistoryCleanupBackgroundService>();
         services.AddHostedService<LoadWaitingBackgroundService>();
-        services.AddHostedService<LoadSendSmsBackgroundService>();
-        services.AddHostedService<BnsfRefreshBackgroundService>();
+        // выключенные не регистрируются — иначе пустые итерации в логе
+        if (AppSettings.LoadSendSmsEnabled) services.AddHostedService<LoadSendSmsBackgroundService>();
+        if (AppSettings.BnsfRefreshEnabled) services.AddHostedService<BnsfRefreshBackgroundService>();
 
         var app = builder.Build();
 

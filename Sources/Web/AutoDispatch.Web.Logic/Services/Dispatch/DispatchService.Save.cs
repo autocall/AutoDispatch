@@ -793,10 +793,12 @@ public partial class DispatchService {
     }
 
     /// <summary>
-    ///     SMS складу о новом грузе из WA (одна компания, V1 захардкожено) — отправляет LoadSendSmsService </summary>
+    ///     SMS складу о новом грузе из WA (одна компания, V1 захардкожено) — отправляет LoadSendSmsService; при выключенном
+    ///     AppSettings.LoadSendSmsEnabled груз не помечается </summary>
     private static void SetSms(object entity, bool @new) {
         if (entity is Load load) {
-            if (@new &&
+            if (AppSettings.LoadSendSmsEnabled &&
+                @new &&
                 load.ParentId == null &&
                 load.PickupFrom.Date == DateTime.Now.Date &&
                 load.OriginCity.Contains("WA") &&

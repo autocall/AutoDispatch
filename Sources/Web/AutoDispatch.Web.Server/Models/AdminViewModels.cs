@@ -89,7 +89,8 @@ public class LogsIndexViewModel {
     public List<AutoDispatch.Web.Data.Entities.Log.LogEntry> Entries { get; set; }
 
     private static readonly Dictionary<string, string> ScopeLabels = new() {
-        ["app.session"] = "Session", ["app.ui"] = "UI", ["auth"] = "Auth", ["admin"] = "Admin", ["map"] = "Map"
+        ["app.session"] = "Session", ["app.ui"] = "UI", ["auth"] = "Auth", ["admin"] = "Admin", ["map"] = "Map",
+        ["carrierview"] = "CarrierView"
     };
 
     public static string ScopeLabel(string scope) => ScopeLabels.GetValueOrDefault(scope, scope);

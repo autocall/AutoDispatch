@@ -1369,6 +1369,10 @@
   4. Обход для диспетчера без кода: исправить адрес погрузки в карточке груза (опечатки — `Elliott Road`, `1111 O'Neill Dr`; направление улицы —
      `North Isett`, `East High St`, если так в rate confirmation) и включить трекер снова. Примет ли CarrierView — не проверено.
 - **Решение:** —
+- **Логирование ответа CarrierView (решено 2026-12-18, сделано в коде, не опубликовано — [[logging]] п. 5):** отказ приходит с HTTP 200 и
+  `success: false` (HTTP-ошибок `CarrierView [код]` за 17-12 — 0) и раньше был виден только как `UI error` App. После публикации на каждый
+  отказ — Error сервера `CarrierView CreateLoad: load N — rejected ({error_code}): locations.0.address: …` с ответом CarrierView целиком в
+  Details (видно `error_code` и есть ли ошибки по доставке), на успех — Information `… — OK` с ответом (как CarrierView понял адреса точек).
 
 ## Наблюдения (не баги)
 

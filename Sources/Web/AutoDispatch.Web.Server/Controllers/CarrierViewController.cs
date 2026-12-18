@@ -32,7 +32,10 @@ public class CarrierViewController : BaseController {
             await DispatchService.CarrierViewUpdateLocationAsync(model);
             return JsonSuccess(new { Success = true });
         } catch (Exception e) {
-            _l.e("UpdateLocation", e);
+            // в Details — исключение и тело webhook: исключение записи Details перекрыло бы (DetailsEnricher), поэтому оно здесь текстом
+            using (_l.Property(AppSettings.LogDetailsProperty, ExceptionFormatter.Format(e) + "\n\n" + await ReadRawBodyAsync())) {
+                _l.e($"UpdateLocation: {e.GetType().Name}: {e.Message}");
+            }
             return JsonSuccess(new { Success = false, Error = e.Message });
         }
     }

@@ -38,6 +38,9 @@ Dispatch Company, сервис `DispatchCompanyService` (V1 `ActualCompanyServic
 - Пароли SMTP, Scheme SMTP и BNSF не выводятся в форму (V1 показывал текстом): задан — в поле точки (маска `********`), не задан — пусто с подсказкой «not set»; маска или пусто — остаётся
   прежний (`DispatchCompanyService.OnUpdate`, как и в V1 пустая строка → null).
 - Test SMS — Bandwidth (`SmsWebService`), V1 слал через Voxbone, который в V1 не работал и не переносится.
+- Логин и пароль BNSF нужны только кнопке BNSF Refresh в Equipments App (и показывают её — `HasBnsfRailway`); автоопрос BNSF раз в 30 мин
+  выключен флагом. `SMS_Phone` — номер отправителя ручных SMS из App и Test SMS; SMS складу о грузах из WA (тоже с него) выключено
+  2026-12-18. Подробнее — [[background-jobs]].
 - Remove у Customizes работает: `SaveAsync` удаляет строки, которых нет на форме (в V1 удалялись только все сразу при `Customizes == null`).
 - Размер логотипов (64x64, 1024x256) проверяет сервер; V1 проверял на клиенте и второй проверкой смотрел не тот `img`.
 - `RemoveCompanyCache` после сохранения не вызывается: в V1 он чистил кэш событий по Id компании dispatch / пользователя — ключи не

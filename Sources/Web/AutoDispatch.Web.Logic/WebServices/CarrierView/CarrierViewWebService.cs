@@ -21,6 +21,10 @@ public class CarrierViewWebService : BaseWebService {
 
     private readonly MetricCollector _metrics;
 
+    /// <summary>
+    ///     Scope записей обмена с CarrierView — тег «CarrierView» на /Admin/Logs: запросы, ответы, ошибки, Sync. Webhook — без него </summary>
+    public const string LogScope = "carrierview";
+
     public CarrierViewWebService(ServicesHost host) {
         this._metrics = host.ServiceProvider.GetRequiredService<MetricCollector>();
     }
@@ -29,18 +33,11 @@ public class CarrierViewWebService : BaseWebService {
     // {"success":false,"error_code":"required_fields_errors","errors":{"driver_phone":["The driver phone field is required."]}}
     // {"success":false,"error_code":"creation_error","errors":{"code":"landline"}} - received unexpected format
     public Task<ApiResult<Response>> CreateLoadAsync(string token, CreateLoadRequest requestData) {
-        // тело запроса (V1 писал его в текст) — в Details: сообщение остаётся коротким
-        using (_l.Property(AppSettings.LogDetailsProperty, DispatchJson.Serialize(requestData, TypeNameHandling.None))) {
-            _l.i($"CarrierView CreateLoad: load {requestData.load_id}");
-        }
-        return SendAsync<Response>(token, HttpMethod.Post, "/api/loads", requestData);
+        return SendAsync<Response>(token, HttpMethod.Post, "/api/loads", requestData, $"CreateLoad: load {requestData.load_id}");
     }
 
     public Task<ApiResult<Response>> EditLoadAsync(string token, int id, EditRequest requestData) {
-        using (_l.Property(AppSettings.LogDetailsProperty, DispatchJson.Serialize(requestData, TypeNameHandling.None))) {
-            _l.i($"CarrierView EditLoad: tracker {id}");
-        }
-        return SendAsync<Response>(token, HttpMethod.Patch, $"/api/loads/{id}", requestData);
+        return SendAsync<Response>(token, HttpMethod.Patch, $"/api/loads/{id}", requestData, $"EditLoad: tracker {id}");
     }
 
     public Task<ApiResult<Response>> GetLoadAsync(string token, int id) {
@@ -55,21 +52,43 @@ public class CarrierViewWebService : BaseWebService {
     /// <summary>
     ///     DETACH + DISABLE </summary>
     public Task<ApiResult<Response>> DeleteLoadAsync(string token, DeleteLoadRequest requestData) {
-        return SendAsync<Response>(token, HttpMethod.Patch, $"/api/loads/{requestData.Id}/disable", null);
+        return SendAsync<Response>(token, HttpMethod.Patch, $"/api/loads/{requestData.Id}/disable", null, $"DisableLoad: tracker {requestData.Id}");
     }
 
-    private async Task<ApiResult<T>> SendAsync<T>(string token, HttpMethod method, string url, object body) {
-        // создание трекера — SMS водителю от CarrierView; изменение и отключение — чужой аккаунт CarrierView. Чтение позиций в Debug идёт
-        if (method != HttpMethod.Get && IsBlockedInDebug($"CarrierView {method} {url}")) {
-            return ApiResult<T>.Failed(System.Net.HttpStatusCode.ServiceUnavailable, $"Debug: CarrierView {method} {url} is not sent");
+    /// <summary>
+    ///     Строка лога ответа на создание, изменение или выключение трекера: OK или отказ с error_code и errors; полный ответ — в Details </summary>
+    public static string DescribeResponse(string what, BaseResponse response) {
+        if (response.success) {
+            return $"CarrierView {what} — OK";
         }
-        var stopwatch = Stopwatch.StartNew();
-        var result = await SendCoreAsync<T>(token, method, url, body);
-        _metrics.AddExternal(MetricTypeEnum.CarrierViewLatency, stopwatch.Elapsed, result.Success);
-        return result;
+        var errors = response.errors == null ? "" : String.Join("; ", response.errors.Select(e => $"{e.Key}: {String.Join(". ", e.Value)}"));
+        return $"CarrierView {what} — rejected ({response.error_code}): {errors}";
     }
 
-    private static async Task<ApiResult<T>> SendCoreAsync<T>(string token, HttpMethod method, string url, object body) {
+    /// <summary>
+    ///     what — для создания, изменения и выключения трекера: запрос и ответ пишутся в лог (отказ — Error, B24); чтение (null) пишет Sync </summary>
+    private async Task<ApiResult<T>> SendAsync<T>(string token, HttpMethod method, string url, object body, string what = null)
+        where T : BaseResponse {
+        using (_l.Scope(LogScope)) {
+            if (what != null) {
+                // тело запроса (V1 писал его в текст) — в Details: сообщение остаётся коротким
+                using (body == null ? null : _l.Property(AppSettings.LogDetailsProperty, DispatchJson.Serialize(body, TypeNameHandling.None))) {
+                    _l.i($"CarrierView {what}");
+                }
+            }
+            // создание трекера — SMS водителю от CarrierView; изменение и отключение — чужой аккаунт CarrierView. Чтение позиций в Debug идёт
+            if (method != HttpMethod.Get && IsBlockedInDebug($"CarrierView {method} {url}")) {
+                return ApiResult<T>.Failed(System.Net.HttpStatusCode.ServiceUnavailable, $"Debug: CarrierView {method} {url} is not sent");
+            }
+            var stopwatch = Stopwatch.StartNew();
+            var result = await SendCoreAsync<T>(token, method, url, body, what);
+            _metrics.AddExternal(MetricTypeEnum.CarrierViewLatency, stopwatch.Elapsed, result.Success);
+            return result;
+        }
+    }
+
+    private static async Task<ApiResult<T>> SendCoreAsync<T>(string token, HttpMethod method, string url, object body, string what)
+        where T : BaseResponse {
         try {
             using var request = new HttpRequestMessage(method, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
@@ -83,7 +102,18 @@ public class CarrierViewWebService : BaseWebService {
                 return ApiResult<T>.Failed(response.StatusCode, json.Truncate(500));
             }
             try {
-                return ApiResult<T>.Successed(DispatchJson.Deserialize<T>(json));
+                var data = DispatchJson.Deserialize<T>(json);
+                // отказ приходит с HTTP 200 и success: false — иначе он виден только как UI error в App, без error_code и ответа
+                if (what != null) {
+                    using (_l.Property(AppSettings.LogDetailsProperty, json)) {
+                        if (data.success) {
+                            _l.i(DescribeResponse(what, data));
+                        } else {
+                            _l.e(DescribeResponse(what, data));
+                        }
+                    }
+                }
+                return ApiResult<T>.Successed(data);
             } catch (Exception e) {
                 _l.e($"CarrierView {method} {url}: {json.Truncate(500)}", e);
                 return ApiResult<T>.Failed(e);
@@ -104,18 +134,20 @@ public class CarrierViewUpdateLocationRequest {
     public PositionResponse position { get; set; }
 }
 
-public class Response {
+/// <summary>
+///     Общее у ответов carrierview.com: успех, код и тексты отказа </summary>
+public abstract class BaseResponse {
     public bool success { get; set; }
-    public DataResponse data { get; set; }
     public string error_code { get; set; }
     public IDictionary<string, string[]> errors { get; set; }
 }
 
-public class Response2 {
-    public bool success { get; set; }
+public class Response : BaseResponse {
+    public DataResponse data { get; set; }
+}
+
+public class Response2 : BaseResponse {
     public DataResponse2 data { get; set; }
-    public string error_code { get; set; }
-    public IDictionary<string, string[]> errors { get; set; }
 }
 
 public class DataResponse2 {

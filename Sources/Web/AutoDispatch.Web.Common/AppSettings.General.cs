@@ -176,8 +176,9 @@ public partial class AppSettings {
     public static readonly bool HistoryCleanupSnapshots = false;
     /// <summary>
     ///     Опрос BNSF Rail Central раз в 30 минут (V1 BnsfRailwayJob). Выключено: флаг BNSFRailwayFlag V1 хранился в системных
-    ///     настройках, у трёх компаний с логином BnsfLastDone старше 30 дней (проверено 2026-11-13) </summary>
-    public const bool BnsfRefreshEnabled = false;
+    ///     настройках, у трёх компаний с логином BnsfLastDone старше 30 дней (проверено 2026-11-13; последний прогон 2025-03-13).
+    ///     Выключенный BnsfRefreshBackgroundService не регистрируется. readonly, а не const — иначе предупреждение о недостижимом коде </summary>
+    public static readonly bool BnsfRefreshEnabled = false;
     public static readonly TimeSpan BnsfRefreshInterval = TimeSpan.FromMinutes(30);
     /// <summary>
     ///     LoadWaitingJob и LoadSendSmsJob V1 — раз в 5 минут </summary>
@@ -201,6 +202,11 @@ public partial class AppSettings {
     ///     Телефон склада TORPEDO для SMS о грузах из WA (V1 LoadSendSms_Process, захардкожено) и компания, для которой это работает </summary>
     public const string LoadSendSmsPhone = "(203) 500-6917";
     public static readonly Guid LoadSendSmsCompanyId = new Guid("D2FD7AFF-5982-4E20-A0B9-06C4DE600684");
+    /// <summary>
+    ///     SMS складу о грузах из WA. Выключено 2026-12-18: последний груз LoadSendSmsCompanyId (BEST AMERICAN) создан 2025-08-27,
+    ///     с запуска V3 ни одного SMS. Выключенный LoadSendSmsBackgroundService не регистрируется, а грузы не помечаются SendSms —
+    ///     иначе после включения ушли бы SMS по старым грузам </summary>
+    public static readonly bool LoadSendSmsEnabled = false;
 
     public const string OpenAiModel = "gpt-4o-mini";
     public const decimal OpenAiTemperature = 0.0M;

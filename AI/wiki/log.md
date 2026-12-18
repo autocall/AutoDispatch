@@ -1645,3 +1645,55 @@ and restart the container». На хосте 05:44–05:47 UTC: метка `/hom
 Коммит `82f93b5` (код проверки `/files` против `/logs`, тест `31_DocumentsVolume`, `Deploy/server-setup.txt`), опубликован в 06:21 UTC
 `Scripts/publish-autodispatch-web.ps1`. `/Test` — `82f93b5` Production, `/health` 200; в контейнере `/files` 259:2, `/logs` 259:5; Error при
 старте нет, в логе — только ожидаемые 502 у App lukasz на время перезапуска. Обновлены [[bugs]] B23, [[plan]], [[index]].
+
+## [2026-12-18] decision | логирование ответов CarrierView ([[logging]] п. 5, для B24)
+Разбор: отказ CarrierView на Enable Tracker — HTTP 200 + `success: false`, сервер не логировал (InfoException), в логе только `UI error` App;
+ответы на изменение и выключение трекера и тело webhook не писались (17-12: 34 CreateLoad, 22 отказа, HTTP-ошибок 0; webhook 3 862, с
+изменением 259). Пользователь: отказ — Error (вместе с `UI error` — две Error), тело webhook — только при изменении и ошибке. Сделано в коде:
+`CarrierViewWebService` (`BaseResponse`, `DescribeResponse`, строка ответа с ответом в Details, строка `CarrierView DisableLoad`),
+`CarrierViewUpdateLocationAsync` (Details у `UpdateLocation`), `CarrierViewController` (ошибка — исключение и тело в Details). Тесты
+`32_CarrierViewLog`, `26_TrackerWithoutCarrier` Test01/Test02; весь набор 129/129. Не опубликовано. Обновлены [[logging]], [[bugs]] B24, [[index]].
+
+## [2026-12-18] fix | bnsf-refresh не пишет пустые итерации в лог
+Вопрос по /Admin/Logs: зачем логируется `bnsf-refresh`, если джоб выключен. Причина: `BnsfRefreshBackgroundService` регистрировался всегда,
+флаг проверялся внутри итерации, и `BaseBackgroundService` раз в 30 мин писал `bnsf-refresh iteration done` (48 пустых строк в сутки + `started`
+при каждом старте). Сделано: в `Program.cs` сервис регистрируется только при `AppSettings.BnsfRefreshEnabled` (флаг `const` → `static readonly`,
+как `HistoryCleanupSnapshots`), проверка из итерации убрана. Боевая БД V1: у 2 из 3 компаний с BnsfLogin последний прогон `BnsfLastDone`
+2025-03-13 (сообщения «Zero trailers» и «not found»), у третьей прогонов не было. Кнопка BNSF Refresh (`BnsfRefresh`) не затронута. Сборка
+Server без новых предупреждений. Не опубликовано. Обновлён [[web-logic]].
+
+## [2026-12-18] fix | фоновые задачи: load-send-sms выключен, пустые итерации не пишутся ([[logging]] п. 6)
+Вопрос по /Admin/Logs: что пишет `load-send-sms`. Боевой `autodispatch_log` с 30.11: `load-send-sms iteration done` ~5 060, `started` 23,
+`SMS sent to (203) 500-6917` — 0 (последний груз BEST AMERICAN `LoadSendSmsCompanyId` — 2025-08-27); `load-waiting iteration done` ~5 000,
+`LoadWaiting: … → Waiting` — 0 (задача, как в V1, смотрит только доску Carrier `Board == 0`, все работают на Broker). Решение пользователя: SMS
+выключить флагом и не писать пустые итерации. Сделано: `AppSettings.LoadSendSmsEnabled = false` — сервис не регистрируется, `SetSms` не
+помечает грузы; `LogIterations => false` у `load-send-sms` и `load-waiting`; при `LogIterations = false` не пишется и `started` (у `metrics`
+остаются только сбой и долгая итерация). App `Metrics report failed` / `was not accepted` (160 + 14, одна на обрыв; у lukasz 113 — DNS) оставлены.
+Сборка `AutoDispatch.Web.sln` без новых предупреждений, тесты не запускались. Не опубликовано. Обновлены [[logging]], [[web-logic]], [[plan]],
+[[audit]] D7, [[index]].
+
+## [2026-12-18] decision | тег «CarrierView» на /Admin/Logs ([[logging]] п. 5)
+Пользователь: локально заглушку CarrierView не делать — проверить ответы на продакшене; сделать отдельный тег для ответов CarrierView. Теги
+Source — Scope записей за 7 дней, поэтому: `CarrierViewWebService.LogScope = "carrierview"` вокруг `SendAsync` (запросы, ответы, ошибки,
+`Debug: not sent`; строка запроса перенесена в `SendAsync`, текст прежний), строки `SyncCarrierViewTracker`; подпись «CarrierView» в
+`LogsIndexViewModel.ScopeLabels`. Webhook — без тега (~3,9 тыс. в день). Тест `26_TrackerWithoutCarrier` Test01 (Scope) и Test03 (тег на
+странице, фильтр, без webhook); весь набор 129/129 до Test03, CarrierView 7/7. Не опубликовано. Обновлены [[logging]], [[index]].
+
+## [2026-12-18] query | теги scope в /Admin/Logs после отключения задач
+Список тегов — `LogService.GetScopesAsync`: scope записей за последние 7 дней. `bnsf-refresh` и `load-send-sms` уйдут сами через 7 дней после
+публикации, `load-waiting` и `metrics` — пока задача ничего не пишет. Кода не меняли. Дописано в [[logging]] п. 6.
+
+## [2026-12-18] ingest | страница background-jobs: выключенные BNSF и SMS складу
+Новая страница [[background-jobs]]: все фоновые задачи сервера (scope, класс, задача V1, расписание, состояние, что пишут в лог), общие правила
+`BaseBackgroundService`, разделы «Опрос BNSF» и «SMS складу» — что делают, почему выключены, что работает без них, как включить. Проверено по
+боевым БД 2026-12-18: в V3 логин BNSF только у TORPEDO EXPEDITED INC (`BnsfLastDone` пуст, в логе V3 ни одного `BnsfRefresh`); грузы BEST
+AMERICAN — 51 349, последний 2025-08-27, у всех 13 dispatch-компаний его грузов есть `SMS_Phone`; в логе `activity iteration done` ~2 100 за
+7 дней, `history-cleanup` ежедневно дольше минуты (Warning). Из кода: задача BNSF читает только трейлеры из отчёта — очищает колонки лишь
+кнопка. Ссылки: [[web-logic]], [[logging]], [[plan]], [[audit]] D7, [[dispatch-companies]] (BNSF и `SMS_Phone`), [[deploy]], [[aws-host]];
+[[index]].
+
+## [2026-12-18] fix | activity без пустых итераций; ручная SMS из App — не задача load-send-sms
+`ActivityFlushService.LogIterations => false` (решение пользователя): было ~2 100 строк `activity iteration done` за 7 дней, теперь только сбой
+и долгая итерация. Вопрос: относится ли к выключенной задаче отправка SMS из App (окно с текстом и номером) — нет: кнопка SMS у Pickup/Delivery
+в окне груза → `SendSmsDialog` → метод `SendSms` → `SmsWebService` с `SMS_Phone` компании; флаг `LoadSendSmsEnabled` её не касается. В V3 одна
+отправка (04.12). Сборка `AutoDispatch.Web.sln` без ошибок, тесты не запускались. Не опубликовано. Обновлены [[background-jobs]], [[logging]] п. 6, [[index]].

@@ -147,7 +147,8 @@ public partial class DispatchService {
         }
         var response = await webService.GetLoadAsync(actualCompany.CarrierViewToken, request.TrakerId);
         var response2 = await webService.GetPositionAsync(actualCompany.CarrierViewToken, request.TrakerId);
-        // ответы CarrierView (V1 писал их в текст) — в Details
+        // ответы CarrierView (V1 писал их в текст) — в Details; тег CarrierView на /Admin/Logs
+        using (_l.Scope(CarrierViewWebService.LogScope))
         using (_l.Property(AppSettings.LogDetailsProperty, DispatchJson.Serialize(new { load = response, position = response2 }, TypeNameHandling.None))) {
             _l.i($"SyncCarrierViewTracker: tracker {request.TrakerId}, load {response.Success}, position {response2.Success}");
         }
@@ -180,11 +181,15 @@ public partial class DispatchService {
                 return new SyncCarrierViewTrackerResponseData() { TrackerId = null };
             } else {
                 var err = CombineErrors(response.Data?.errors ?? response2.Data?.errors);
-                _l.e("SyncCarrierViewTracker\n" + err);
+                using (_l.Scope(CarrierViewWebService.LogScope)) {
+                    _l.e("SyncCarrierViewTracker\n" + err);
+                }
                 throw new InfoException(err);
             }
         }
-        _l.e("SyncCarrierViewTracker\n" + (response.ErrorMessage ?? response2.ErrorMessage));
+        using (_l.Scope(CarrierViewWebService.LogScope)) {
+            _l.e("SyncCarrierViewTracker\n" + (response.ErrorMessage ?? response2.ErrorMessage));
+        }
         throw new InfoException(response.ErrorMessage ?? response2.ErrorMessage);
     }
 
@@ -231,7 +236,10 @@ public partial class DispatchService {
                        load.CarrierViewStatusesJson != statusesJson;
         if (changed || DateTime.UtcNow - load.CarrierViewLastUpdatedDate > TimeSpan.FromMinutes(5)) {
             if (changed) {
-                _l.i($"UpdateLocation: {model.load.driver_phone} {model.load.load_id} {model.position.type} ({String.Join(" ", model.load.statuses)})");
+                // тело webhook — только при изменении (~260 в день из ~3,9 тыс.), каждое писать — лишние мегабайты в Log
+                using (_l.Property(AppSettings.LogDetailsProperty, DispatchJson.Serialize(model, TypeNameHandling.None))) {
+                    _l.i($"UpdateLocation: {model.load.driver_phone} {model.load.load_id} {model.position.type} ({String.Join(" ", model.load.statuses)})");
+                }
             }
             load.CarrierViewStatus = model.position.type;
             load.CarrierViewPhone = model.load.driver_phone;

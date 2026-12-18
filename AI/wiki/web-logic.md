@@ -21,7 +21,7 @@
 | `Utils/` | `DispatchPdfGenerator` (iTextSharp: подпись confirmation, merge, схема), `DispatchEmailGenerator` (шаблоны `Resources/Emails`) | `PdfGenerator`, `EmailGenerator` |
 | `Email/` | `Email*`, `EmailUtils.SendEmailAsync` (System.Net.Mail по SMTP компании) | `AutoCall.Common.Email` |
 | `Common/Extensions` | `DispatchJson` (+`MscorlibBinder`), `ZipExtension`, `BinaryHelper`, `DispatchStringExtension`, `StringBuilderExtension`, `CollectionExtension`; `Helpers/MathHelper`, `DistanceHelper`; `AccessDeniedException` | `AutoCall.Common` |
-| `Server/BackgroundServices` | `HistoryCleanupBackgroundService` (раз в сутки в `HistoryCleanupTimeUtc`: чистка `HistoryObject`/`Event` старше `HistoryExpiresDays`; индекса грузов нет — `CacheLoadIndex` не перенесён), `LoadWaitingBackgroundService` (5 мин), `LoadSendSmsBackgroundService` (5 мин), `BnsfRefreshBackgroundService` (30 мин, выключен флагом) | Quartz `JobScheduler.cs` |
+| `Server/BackgroundServices` | `HistoryCleanupBackgroundService` (раз в сутки в `HistoryCleanupTimeUtc`: чистка `HistoryObject`/`Event` старше `HistoryExpiresDays`; индекса грузов нет — `CacheLoadIndex` не перенесён), `LoadWaitingBackgroundService` (5 мин), `LoadSendSmsBackgroundService` (5 мин), `BnsfRefreshBackgroundService` (30 мин); последние два выключены флагами и не регистрируются, в лог задач раз в 5 мин пустые итерации не пишутся ([[background-jobs]]) | Quartz `JobScheduler.cs` |
 | `Server/Resources` | `Emails/*.html`, `Documents/*.rtf` + `fw9.pdf`, `Fonts/*.ttf` (OFL: Carlito, Liberation, DancingScript — подпись как в Safer) — копируются в выход, `AppSettings.ResourcesPath` | `Web/Emails`, `Web/Documents`, `Content/fonts` |
 | `AppSettings` | `#region Dispatch` в General (интервалы джобов, `HistoryExpiresDays`, `SetupPacketVersion`, OpenAI model/url, пути `Resources`, `TempPath`, `OpenAiLogsPath`), Secrets: `Sms:Bandwidth:*`, `OpenAI:ApiKey`, `Keeppingin:ApiKey`, `GoogleMap:Api`; `RecyclePath = FilesPath/_recycle` | `Web/AppSettings.cs`, `web.config` |
 
@@ -50,7 +50,12 @@
 - **Справочники** `State/Country/Zone` — `StateHelper` (статика). `GetStatistics` без `StateBorders`: штат берётся из `DestinationCity`.
 - **Джобы.** Список снят с `Web/App_Start/JobScheduler.cs` V1 (не с прод-конфига): QuartzJob 01:00 будни → чистка истории,
   CacheLoadJob 00:10 → не переносится (таблицы `CacheLoadIndex` нет, [[plan]] 2026-11-16), LoadWaitingJob и LoadSendSmsJob по 5 мин, BnsfRailwayJob 30 мин (в V1 выключен системным флагом,
-  ни у одной из 3 компаний с BnsfLogin нет `BnsfLastDone` за 30 дней → `AppSettings.BnsfRefreshEnabled = false`). `ClearExpiredCacheJob` — таблицы нет.
+  ни у одной из 3 компаний с BnsfLogin нет `BnsfLastDone` за 30 дней, последний прогон 2025-03-13 → `AppSettings.BnsfRefreshEnabled = false`;
+  с 2026-12-18 выключенный сервис не регистрируется в `Program.cs` — раньше раз в 30 мин писал в лог пустую итерацию `bnsf-refresh iteration done`).
+  Кнопка BNSF Refresh в Equipments (`BnsfRefresh`) от флага не зависит. LoadSendSmsJob выключен 2026-12-18 `AppSettings.LoadSendSmsEnabled = false`
+  (решение пользователя: последний груз BEST AMERICAN — 2025-08-27, с запуска V3 ни одного SMS): сервис не регистрируется, `SetSms` не помечает грузы.
+  LoadWaitingJob, как в V1, смотрит только доску Carrier (`Board == 0`), а все компании работают на Broker (`Board == 1`) — с запуска V3 ни одного
+  перевода в Waiting. `ClearExpiredCacheJob` — таблицы нет. Что делают задачи, почему выключены и как включить — [[background-jobs]].
 - **PDF.** W9 — AcroForm `fw9.pdf` через iTextSharp (LGPL-порт, тот же API 4.x). Подпись confirmation/merge — тот же iTextSharp.
   RTF→PDF (`ReportService.RtfToPdf`) — `Helpers/Dispatch/TelerikPdfHelper`: Telerik Document Processing .NET Standard 2022.1.217 (Flow Rtf → Pdf),
   шрифты через `FontsProviderBase` из `Resources/Fonts` — OFL-замены шрифтов Microsoft (Carlito, Liberation; Wingdings — с хоста `/files/_fonts`), PNG → JPEG через SkiaSharp ([[plan]]).
