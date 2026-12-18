@@ -24,7 +24,8 @@ nginx + Let's Encrypt на хосте, секреты только в `appsettin
 ## `server-setup.txt` (по образцу V3, под хост `3.147.173.23`)
 
 0. Доступ: `ssh ubuntu@3.147.173.23`; docker context `autodispatch-aws`; на машине разработчика в `~/.ssh/config` — копия ключа в `~/.ssh`
-   (Windows OpenSSH не принимает ключ на `E:`). Диск документов: ext4 на `nvme2n1`, `/etc/fstab` по UUID с `noatime,nofail` → `/home/autodispatch/files`.
+   (Windows OpenSSH не принимает ключ на `E:`). Диск документов: ext4 на `nvme2n1`, `/etc/fstab` по UUID с `noatime,nofail` → `/home/autodispatch/files`;
+   docker — drop-in `RequiresMountsFor=/home/autodispatch/files` (2026-12-18, [[bugs]] B23, [[aws-host]]).
 1. `mkdir -p /home/autodispatch/{logs,keys,config,download}`, `chmod 600` на `config`; при переезде `config/` и `keys/` — копия со старого хоста.
 2. DNS A-запись `dispatch.myautocall.net` → `3.147.173.23` (переключено 2026-12-01) — после публикации и проверки по IP (`curl --resolve`).
 3. `Deploy/nginx/dispatch.myautocall.net.conf`: `proxy_pass http://127.0.0.1:5005` с `X-Forwarded-*`, `client_max_body_size 100m` под загрузку
@@ -53,7 +54,8 @@ nginx + Let's Encrypt на хосте, секреты только в `appsettin
 
 - `appsettings.Production.json` скопирован с V3 — осталось `AllowedHosts: v3.myautocall.net`, приложение отвечало 400
   «The request hostname is invalid» (HostFiltering). Проверять при копировании конфига.
-- **`/health`** (2026-11-27): без авторизации, 200 `OK` — процесс отвечает и обе БД доступны, иначе 503. Внешнего мониторинга
+- **`/health`** (2026-11-27): без авторизации, 200 `OK` — процесс отвечает и обе БД доступны, иначе 503. С 2026-12-18 ([[bugs]] B23) ещё
+  и `/files` — том документов (не на одном разделе с `/logs`, то есть не на системном диске), иначе 503 `…, wrong documents disk`. Внешнего мониторинга
   и оповещений нет — решено не делать, логи и метрики смотрят явно ([[plan]]).
 - **Метрика CPU**: у V3 скрипт стоит не на сервере БД, а на самом веб-хосте `67.220.74.190` — `/usr/local/bin/metric_cpu_2.sh`,
   cron root раз в минуту (`>> /var/log/cron`). Для AutoDispatch сделано так же: `/usr/local/bin/metric_cpu_3.sh`. То есть

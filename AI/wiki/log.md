@@ -1545,3 +1545,103 @@ Error 19, Fatal нет, Warning 51; 552 сохранения, 48 отправо�
 (`5e5b1d`, только переподключения) пережил перезапуск (502, восстановлен через 51 с) и в 05:18 остановлен сервером (B15: `Request rejected,
 outdated App: AutoDispatch/1.0.0.6, required 1.0.0.7` → «session expired»). `ClickOnceProfile.pubxml` (ревизия 8, `MinimumRequiredVersion`
 1.0.0.7) изменён скриптом, не закоммичен. Откат сервера — образ `autodispatch.web:4c5b2b0`. [[bugs]] B21 B22 [[plan]] [[logging]] [[deploy]]
+
+## [2026-12-17] query | логи за 2026-12-17 03:38 – 15:24 UTC — новый B23 (том документов не подключён к контейнеру)
+
+Error 184, Fatal нет, Warning 50. **B23:** хост выключился (`systemd-poweroff`) в 07:01:04 и загрузился в 07:01:31; docker и контейнер
+стартовали в 07:01:42, том EBS смонтирован в 07:01:48 (`nofail`, docker его не ждёт) — в контейнере `/files` = пустой каталог на `/dev/root`.
+С 11:44 у всех: `confirmation.rtf … DirectoryNotFoundException` ×23 (сервер) и «App Error: actualCompany.ConfirmationData IS NULL» ×57
+(agkexpress vladi/okriv, lukasz PC/USER/Gamemax/Office6) — confirmation не создан ни один; старые документы не открываются (56474 на `/Confirmation`,
+`File doesn't exists`). 35 `FileSave` после 07:01 (agkexpress, 3 BOL и 16 пар invoice/check) лежат на системном диске, конфликтов имён с томом
+нет. Загрузка 2026-12-09 07:08 — видимо, то же, тогда без последствий. Хост проверен по ssh только чтением. Остальное: B21 после App 1.0.0.7 —
+строк `repeated` нет (исправление работает); сбой Safer geo/Brokersnapshot 15:17 ~25 с (502 и таймауты `PlaceAutocomplete`, lukasz USER — 5 окон
+«Server error»); CarrierView «Several addresses match '1357 Isett Avenue, Muscatine, IA 52761'» ×4 (56561, lukasz); 8 отказов старому 1.0.0.6 (B15).
+[[bugs]] B23 B21 B15 [[aws-host]]
+
+## [2026-12-17] ops | B23 — файлы перенесены на том документов, контейнер перезапущен
+
+По просьбе пользователя на хосте: 36 файлов (35 + BOL 15:38) с системного диска (`mount --bind /`) скопированы на том без перезаписи —
+конфликтов нет, sha256 совпадают; `docker restart autodispatch.web` 15:40:03, в контейнере `/files` = `/dev/nvme1n1`, 145 647 каталогов,
+`/health` 200, `/Test` `0ea8172`; второй проход — новых файлов нет; все 36 читаются через контейнер с тома, sha256 совпадают; оригиналы
+удалены, bind снят. Запущенные до 15:40:23 App держат пустой шаблон confirmation (загружается при старте) — нужен перезапуск App (okriv
+в 15:40:54 снова ошибка). Защита от повтора (docker ждёт том) не сделана — решение за пользователем. [[bugs]] B23 [[aws-host]]
+
+## [2026-12-17] query | B23 — лог после исправления (15:40:23–15:56 UTC): confirmation работают; защита от повтора отложена
+
+После перезапуска App confirmation работают: vladi (App перезапущен 15:46) создал и отправил 7 confirmation по 6 грузам agkexpress
+(21883–21888) без ошибок, 21888 и 21883 подписаны. «ConfirmationData IS NULL» после исправления — 3, все в App, запущенных до 15:40:23
+(okriv 15:28, vladi 15:37, lukasz Gamemax 15:13); на 15:56 не перезапускали okriv и все ПК lukasz. Перерыв на перезапуск — 502 у App
+(все переподключились), Enable Tracker 56574 (lukasz) попал в него, повтор — отказ CarrierView «Several addresses match». **Решение
+пользователя:** пока рабочее время, на хосте ничего не делаем — защита от повтора (docker ждёт том) отложена на нерабочее время. [[bugs]] B23
+
+## [2026-12-17] query | B23 — было ли видно на /Admin/Monitor, что том документов не подключён
+
+Явно — нет. Косвенно — карточка Server: Disk считается по разделу, где лежит `/files`, поэтому с 07:01 до 15:40 там был системный диск
+(`WebDiskUsedMb` 263 962 → 25 707 МБ → 263 969 МБ после перезапуска): «Disk 25 of 96 GB» вместо «258 of 491 GB», «Growth: last 24 h −233 GB»,
+бейдж зелёный (ступени по проценту, 85/95). `/health` весь день 200. [[bugs]] B23
+
+## [2026-12-17] decision | B23 — метка на томе документов (проверка в /Admin/Monitor и /health) — сделать позже
+
+Пользователь: записать, сделать позже. Файл-метка на томе EBS; сервер не видит `{FilesPath}/.documents-volume` — красная строка на
+`/Admin/Monitor` и ошибка `/health`. Отступление от AutoCall V3 — строка в [[plan]] «Решить» вместе с защитой от повтора на хосте (docker ждёт
+том, тоже позже, вариант не выбран). [[bugs]] B23
+
+## [2026-12-17] query | новый B24 — CarrierView не принимает адрес погрузки («Several addresses match … and country»)
+
+Вопрос пользователя по `UI error: locations.0.address: Several addresses match '25401 Elliot Road, Defiance, OH 43512'` (lukasz, 16:39 UTC).
+Это ответ CarrierView на Enable Tracker: 2026-12-17 — 20 отказов по 6 грузам (56561, 56567, 56574, 56572, 56576, 56571) из 32 `CreateLoad`,
+первый — 15:18:57; с 2026-12-02 по 2026-12-16 (244 `CreateLoad`) — ни одного. Адрес уходит без страны (`{Address}, {City}`, как V1) — похоже,
+CarrierView изменил проверку адреса. Трекер на этих грузах не включается. Варианты (страна в адресе / спросить CarrierView / как V1) —
+решение за пользователем. [[bugs]] B24
+
+## [2026-12-17] query | B24 — действительно ли «1357 Isett Avenue, Muscatine, IA 52761» неоднозначен
+
+Серверный ключ Google для Geocoding API закрыт (только Distance Matrix) — проверено подсказками Safer (Google Places) с хоста. Для Isett — две:
+`1357 Isett Avenue` (здание, точное совпадение) и `1357 North Isett Avenue`. У всех 6 отклонённых — 2–5 подсказок (местами опечатки в грузе:
+`Elliot` вместо `Elliott`, `1111O'NEILL`), но и у 3 из 12 принятых — по 2: геокодер CarrierView другой. `, USA` число подсказок не меняет —
+вариант «страна в адресе», по этому замеру, вряд ли поможет; добавлен обход — исправить адрес погрузки в карточке. [[bugs]] B24
+
+## [2026-12-18] query | логи за 2026-12-17 целиком (03:38 – 2026-12-18 03:38 UTC)
+
+Error 241, Fatal нет, Warning 96; 476 сохранений, 19 отправок confirmation, 17 подписей — все после 15:50; все 36 запусков — App 1.0.0.7.
+Error по причинам: B23 — 168, Safer — 49, B24 — 22, часовой пояс — 2. **B23:** после исправления «ConfirmationData IS NULL» — 4 (старые
+сессии, последняя — lukasz Gamemax 16:29, затем перезапуск); со старым шаблоном на конец дня остались okriv `3a92a0` (оставлен на ночь),
+szymon `00c3fc` (DDM, UNITED GLOBAL — свой шаблон, запущен 15:26, Create Confirmation не делал) и, возможно, lukasz Office6 `b84ea9`.
+history-cleanup (07:00:00 UTC, ~1 мин 19 с) 2026-12-17 прерван выключением хоста на 53-й секунде — совпадение по времени записано.
+**B24:** за день 34 `CreateLoad`, 12 прошли, 22 отказа по 7 грузам; новый текст отказа — `Addresses not found by '152 US Highway 206 S
+Unit 17A, Hillsborough, NJ 08844'` (56578); адрес ни разу не правили, ни один из 7 на трекинг не поставлен; в 14:40 Enable Tracker 56566 —
+29 с (обычно до 6 с). **B21 проверен в бою** — 40 грузов цепочкой At Pick Up → Delivered, все 120 `Action` в ленте. B22 не проверен —
+браузерных позиций не было. Остальное — без новых багов: Safer 15:17 (~25 с) и 3 разовых `latlng` (19:22 — ошибка БД самого Safer
+`PK_ResultGoogle`); keeppingin таймаут 15:27 — комментарий 56528 не сохранён; обрыв сети ПК lukasz Gamemax и USER 19:21–19:23 (117 и 163 с)
+без потерь; B9 — 4 законных сброса (снятие карриера); B16 — 56559. [[bugs]] B21 B22 B23 B24, «Наблюдения» 2026-12-17
+
+## [2026-12-18] decision | B23 — защита от повтора: drop-in docker и метка тома документов
+Пользователь выбрал строгий drop-in `RequiresMountsFor=/home/autodispatch/files` (без тома не стартует весь docker — выяснилось, что там же
+`autocall.web` AutoCall V3, не только Safer; мягкий `WantsMountsFor` предложен, не выбран) и текст метки «Wrong documents disk — mount the volume
+and restart the container». На хосте 05:44–05:47 UTC: метка `/home/autodispatch/files/.documents-volume` (после проверки `findmnt`, читается из
+контейнера), drop-in `docker.service.d/autodispatch-files.conf` + `daemon-reload` — docker не перезапускался, 5 контейнеров работают; при загрузке
+не проверено. Код сервера: `AppSettings.DocumentsVolumeMarkerPath`, `MetricService.IsDocumentsVolume`, `ServerStatsDto.DocumentsVolumeOk`,
+красная строка в карточке Server, `/health` 503 `…, wrong documents disk`, Error при старте; тест `31_DocumentsVolume`; локально 13/13.
+Нужна публикация сервера. `Deploy/server-setup.txt`, `AppSettings.Environment.Local.cs.example` дополнены. Обновлены [[bugs]] B23, [[plan]]
+(строка B23), [[aws-host]], [[deploy]], [[index]].
+
+## [2026-12-18] decision | B23 — вместо файла-метки сервер проверяет, что `/files` не на системном диске
+Пользователь: метку могут удалить — проверять, что `/files` не на системном диске (файлов там быть не должно). Системный диск в контейнере —
+раздел `/logs`: `MetricService.IsDocumentsVolume` сравнивает major:minor `FilesPath` и `LogsPath` по `/proc/self/mountinfo` (только Linux);
+признак «появились файлы» — поздний (2026-12-17 confirmation падали раньше первой записи). Код метки убран, тест `31_DocumentsVolume`
+переписан на строки `mountinfo` с хоста (сейчас `/files` 259:2 `nvme1n1`, `/logs` 259:5 `/dev/root`; 2026-12-17 — `/files` на `/dev/root`);
+локально 15/15. Метка на хосте осталась, не используется. Варианты, не выбранные: `chattr +i`, порог размера, `confirmation.rtf`, docker
+монтирует том по UUID. Обновлены [[bugs]] B23, [[plan]], [[aws-host]], [[deploy]], [[index]].
+
+## [2026-12-18] host | B23 — файл-метка удалена с тома документов
+`/home/autodispatch/files/.documents-volume` (создан в 05:44, текст сверен) удалён по решению пользователя — заменён проверкой раздела `/files`
+против `/logs`. Обновлены [[bugs]] B23, [[aws-host]], [[index]].
+
+## [2026-12-18] decision | B23 — проверку раздела `/files` оставить как есть (только сообщает)
+Проверка срабатывает при старте сервера, раньше любой записи пользователей (до неё — только пустые `_recycle`/`_temp`). Не запускаться на
+системном диске (самовосстановление перезапусками docker), отказ записи и `chattr +i` — предложены, пользователь оставил как есть. [[bugs]] B23.
+
+## [2026-12-18] publish | сервер `82f93b5` — проверка диска документов (B23)
+Коммит `82f93b5` (код проверки `/files` против `/logs`, тест `31_DocumentsVolume`, `Deploy/server-setup.txt`), опубликован в 06:21 UTC
+`Scripts/publish-autodispatch-web.ps1`. `/Test` — `82f93b5` Production, `/health` 200; в контейнере `/files` 259:2, `/logs` 259:5; Error при
+старте нет, в логе — только ожидаемые 502 у App lukasz на время перезапуска. Обновлены [[bugs]] B23, [[plan]], [[index]].

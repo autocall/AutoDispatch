@@ -1109,7 +1109,9 @@
 ## B21. Лог App: защита от спама схлопывает разные действия одного шаблона — лента действий теряет записи
 
 - **Статус:** **исправлено в коде 2026-12-16 (вариант 1), проверено временной программой; в UI не проверено; опубликовано 2026-12-17
-  05:17 UTC в App 1.0.0.7 (обязательная), коммит `0ea8172`.** Проверить по следующему разбору: строк `repeated` с разными действиями нет.
+  05:17 UTC в App 1.0.0.7 (обязательная), коммит `0ea8172`.** **Проверено в бою 2026-12-17:** 40 грузов At Pick Up → Picked Up → Delivered
+  за 16 мин (lukasz, ПК PC) — в ленте все 120 `Action`, схлопнуты только одинаковые вопросы; строк `repeated` с разными действиями нет
+  («Наблюдения» 2026-12-17).
 - **Замечено:** 2026-12-16 при разборе лога за 2026-12-15: у груза 21848 (agkexpress, ПК okriv, сессия `1f6e32`) в 20:11 статус стал Delivered,
   а в ленте сессии после `Action BrokerDispatchAtPickUp: load 21848` и вопросов «on pickup — OK», «picked up — OK», «delivered — OK» нет
   `Action BrokerDispatchPickedUp` и `Action BrokerDispatchDelivered`; вместо них — `Action CreateBOL: load 21862 (…) — repeated 2 more times
@@ -1193,7 +1195,217 @@
   После публикации — в логе не должно быть `request without load` с `"rotation":null`, а у трекера с браузерной позицией — запись
   `TrackerId:… Load_Index:…`.
 
+## B23. После выключения хоста контейнер стартует раньше диска документов — `/files` пустой (Create Confirmation, все документы)
+
+- **Статус:** **сервер исправлен 2026-12-17 15:40 UTC** (файлы перенесены на том, контейнер перезапущен, проверено — см. «Как сделано»).
+  App, запущенные до 15:40:23, держат пустой шаблон до перезапуска App. **Проверено в бою:** после перезапуска App confirmation создаются,
+  отправляются и подписываются (agkexpress, 15:50–15:56; за день — 19 отправок и 17 подписей, все после 15:50). На 2026-12-18 03:38 UTC
+  со старым шаблоном ещё работают okriv, szymon (DDM) и, возможно, lukasz Office6 — см. «Итог дня». **Защита от повтора на хосте сделана
+  2026-12-18 05:44–05:47 UTC** (drop-in docker); **проверка сервером («/files на одном разделе с /logs» — значит на системном диске)
+  опубликована 2026-12-18 06:21 UTC (сервер `82f93b5`)** — см. «Защита от повтора: как сделано». Кто выключает хост около
+  07:00 UTC — не выяснено.
+- **Замечено:** 2026-12-17, разбор лога: 23 Error `confirmation.rtf. <CompanyId>. <LegalName>` (сервер, `ApiActualCompanyController.List`
+  при старте App) и 57 «App Error: actualCompany.ConfirmationData IS NULL» на Create Confirmation с 11:44 UTC.
+- **Пользователи:** все. info@agkexpress.com (ПК vladi, okriv) и lukasz@gta-network.com (PC, USER, Gamemax, Office6) — 57 попыток
+  Create Confirmation, создано и отправлено confirmation — 0 (вчера — 48). Каждая попытка — окно «App Error».
+- **Симптом в логах:** `confirmation.rtf. e530a21a-… AGK EXPRESS CORP` / `… 572aa76c-… LAST POINT INC`, Details — `DirectoryNotFoundException:
+  Could not find a part of the path '/files/<EntityId компании>/confirmation.rtf'` (`DispatchCompanyConverters.cs:139`); `UI error: App Error:
+  actualCompany.ConfirmationData IS NULL` (`ReportService.cs:210`); `confirmed file not found` на `/Confirmation/Download` (56474, 13:23);
+  `UI error: File doesn't exists` (lukasz, 13:23).
+- **Что видит пользователь:** Create Confirmation — окно ошибки; любой старый документ (confirmation, BOL, invoice, файлы карриеров) не открывается;
+  подписанный confirmation по ссылке не скачать. Новые файлы (BOL, invoice, check) сохраняются и открываются — но лежат не на томе документов.
+- **Причина (проверено на хосте 2026-12-17):** хост выключился штатно (`systemd-poweroff`, «System Power Off») в 07:01:04 UTC и загрузился в
+  07:01:31; кто или что выключало — неизвестно (unattended-upgrades перезагрузку не просил). При загрузке `docker.service` стартовал в 07:01:41–44,
+  контейнер (`unless-stopped`) — в 07:01:42, а том EBS смонтирован только в 07:01:48 (`home-autodispatch-files.mount`, в `fstab` — `nofail`,
+  docker его не ждёт). Bind mount `-v /home/autodispatch/files:/files` взял пустой каталог-точку монтирования на системном диске:
+  в контейнере `/dev/root /files`, 21 запись, а на хосте `/home/autodispatch/files` — `/dev/nvme1n1`, 145 647 каталогов. Шаблон
+  `confirmation.rtf` у обеих компаний — свой (`DispatchCompany.ConfirmationFile`), в `/files/<EntityId>/`; BOL и invoice — шаблоны по умолчанию
+  из образа, поэтому Create BOL работает. Публикация `0ea8172` в 05:15 ни при чём — сервер работал правильно до выключения.
+  Имя устройства после загрузки — `nvme1n1` (было `nvme2n1`), `fstab` по UUID — это не влияет.
+- **Предыдущий раз:** загрузка 2026-12-09 07:08 UTC (`journalctl --list-boots`; тоже ~07:00 UTC). Каталоги `_recycle` и `_temp` на системном диске
+  датированы 2026-12-09 07:08 UTC — гонка, видимо, была и тогда; публикация `fcfdfc3` в 09:19 (новый `docker run`) вернула том, в логе ошибок
+  шаблона и файлов в тот день нет — никто не работал.
+- **Файлы, записанные мимо тома (2026-12-17):** 35 — ровно все `FileSave` после 07:01 (agkexpress: 3 BOL — 21869, 21879 и `62b3ecc4`; 16 пар
+  `invoce.pdf` + `check.pdf` — Attach Invoice/Check и Paid, напр. 21650, 21801, 21818). Каталоги грузов на томе есть, файлов с такими именами
+  там нет — перенос без конфликтов. После перезапуска контейнера они станут невидимы, пока не перенесены.
+- **Варианты (исправить сейчас):** на хосте `docker restart autodispatch.web` (контейнер заново берёт уже смонтированный том; перерыв ~15 с),
+  затем `sudo mount --bind / /mnt/rootfs` и `sudo rsync -a --ignore-existing /mnt/rootfs/home/autodispatch/files/ /home/autodispatch/files/`,
+  проверка (в контейнере ~145 тыс. каталогов, `confirmation.rtf` обеих компаний, 35 файлов), очистка каталога на системном диске, `umount`.
+- **Варианты (защита от повтора):**
+  1. **Рекомендация** — drop-in `docker.service`: `[Unit] RequiresMountsFor=/home/autodispatch/files` — docker стартует только после тома.
+     Минус: если том не подключится, не стартует docker целиком (на хосте ещё Safer — [[aws-host]]).
+  2. `chattr +i` на пустой точке монтирования — при повторе запись в `/files` падает с ошибкой, а не уходит на системный диск; гонку не убирает.
+  3. Проверка в `Program.cs` при старте (метка на томе) — отступление от V3, только обнаружение.
+  Плюс выяснить, кто выключает хост около 07:00 UTC (EC2 stop/start, плановое обслуживание AWS, расписание).
+- **Решение:** 2026-12-17 пользователь: перенести файлы с системного диска на том, перезапустить контейнер, проверить доступность. Защита от
+  повтора — пока рабочее время, ничего не делаем; вариант не выбран (рекомендация — 1), вернуться в нерабочее время.
+  **2026-12-18 пользователь:** вариант 1 **строгий** — `RequiresMountsFor` (без тома docker не стартует целиком; на хосте в том же docker не
+  только Safer, но и `autocall.web` — AutoCall V3; мягкий `WantsMountsFor` — ждать том, но стартовать и без него — предложен, не выбран) +
+  вариант 3 — метка на томе, текст «Wrong documents disk — mount the volume and restart the container» (из четырёх предложенных).
+  **2026-12-18, позже, пользователь:** вместо метки (её могут удалить) — проверять, что `/files` не на системном диске: файлов там быть не
+  должно. Сервер в контейнере не знает имён дисков хоста (после загрузки `nvme2n1` стал `nvme1n1`), поэтому системный диск — раздел `/logs`
+  (`/home/autodispatch/logs` всегда на нём): `/files` на том же разделе → не тот диск. Признак «на системном диске появились файлы» —
+  поздний: 2026-12-17 Create Confirmation падал раньше, чем туда что-то записалось; раздел виден сразу при старте. Другие варианты
+  (2026-12-18, не выбраны): `chattr +i` на метку; порог размера `/files`; проверка `confirmation.rtf` компаний; docker сам монтирует том по UUID.
+  **2026-12-18 пользователь: оставить как есть** — проверка только сообщает (Error при старте, `/Admin/Monitor`, `/health`), сервер работает
+  дальше. Предлагались и не выбраны: сервер не стартует, пока `/files` на системном диске (docker `unless-stopped` перезапускает его и при
+  каждом старте заново берёт том — сам восстанавливается через секунды после монтирования); не стартует, но запись файлов отказывает;
+  `chattr +i` на пустую точку монтирования. До проверки на системный диск попадают только пустые `_recycle` и `_temp` (создаёт сам сервер).
+- **Защита от повтора: как сделано (2026-12-18, ssh `ubuntu@3.147.173.23`, 05:43 UTC — у диспетчеров нерабочее время):**
+  1. Метка `/home/autodispatch/files/.documents-volume` (root, 644) создана на томе в 05:44; после перехода на сравнение с `/logs` не нужна —
+     **удалена 2026-12-18** (решение пользователя), ни на хосте, ни в контейнере её нет.
+  2. Drop-in `/etc/systemd/system/docker.service.d/autodispatch-files.conf`: `[Unit] RequiresMountsFor=/home/autodispatch/files`,
+     `systemctl daemon-reload`. `systemctl show docker`: `Requires=… home-autodispatch-files.mount`, `After=… home-autodispatch-files.mount`.
+     Docker не перезапускался (активен с 2026-12-17 07:01:44), все 5 контейнеров работают. Как поведёт себя при загрузке — проверится при
+     следующей перезагрузке хоста. При выключении docker теперь останавливается до размонтирования тома.
+  3. Код сервера: `MetricService.IsDocumentsVolume()` — раздел (major:minor) `FilesPath` и `LogsPath` по `/proc/self/mountinfo`
+     (`GetDevice`: точка монтирования с самым длинным префиксом); совпали — не тот диск. Только Linux: у разработчика оба каталога могут быть
+     на одном диске. В контейнере 2026-12-18: `/files` — `259:2 /dev/nvme1n1`, `/logs` и `/keys` — `259:5 /dev/root`; 2026-12-17 `/files` был
+     `/dev/root`. `ServerStatsDto.DocumentsVolumeOk` → в карточке Server на `/Admin/Monitor` красная строка «Failed · Wrong documents disk —
+     mount the volume and restart the container» с подсказкой `/files/ is on the system disk (same as /logs/): the container started before the
+     documents volume was mounted. sudo mount -a && docker restart autodispatch.web`; `/health` — 503 `database True, log database True, wrong
+     documents disk` (и Error `Health: …, wrong documents disk`); при старте сервера — Error `Wrong documents disk: /files/ is on the system disk
+     (same as /logs/). Mount the volume and restart the container`.
+  4. Проверено локально 2026-12-18: тест `31_DocumentsVolume` на строках `mountinfo` с хоста — том (`/files` на своём разделе, `/filesX` не
+     путается с `/files`) и как 2026-12-17 (`/files` на разделе `/logs`); на Windows проверка не выполняется — `/health` 200, Error при старте
+     нет. Вместе с `04_Metrics` и `28_AdminUsers` — 15 из 15. Красная строка и 503 проверены раньше на варианте с меткой (та же разметка).
+     `Deploy/server-setup.txt` дополнен (drop-in).
+  5. **Опубликовано 2026-12-18 06:21 UTC** (коммит и сервер `82f93b5`, `Scripts/publish-autodispatch-web.ps1`): `/Test` — `82f93b5`
+     Production, `/health` 200 `OK`; в контейнере `/files` — `259:2`, `/logs` — `259:5`; Error при старте нет. В логе после перезапуска —
+     только Warning `Overriding HTTP_PORTS` (каждый старт) и у запущенного App lukasz `Server responded 502` / `Metrics report was not
+     accepted` на время перезапуска.
+- **Как сделано (2026-12-17, ssh `ubuntu@3.147.173.23`):**
+  1. `sudo mount --bind / /mnt/rootfs` — каталог под точкой монтирования виден как `/mnt/rootfs/home/autodispatch/files`. Там уже 36 файлов:
+     к 35 добавился BOL `1afc8b9c-…/bill_of_lading_fate_transport_inc.pdf` (15:38:50).
+  2. Копирование на том (`cp -a`, только если файла на томе нет; каталоги грузов на томе уже были): скопировано 36, конфликтов 0, sha256 совпадают.
+  3. `docker restart autodispatch.web` 15:40:03–15:40:14, «Application started» 15:40:23. В контейнере `/dev/nvme1n1 /files`, 145 647 каталогов;
+     `/health` 200 (с `Host: dispatch.myautocall.net`; на голый `127.0.0.1` — 400 из-за `AllowedHosts`), `/Test` — `0ea8172` Production.
+  4. Второй проход: новых файлов на системном диске после копирования нет.
+  5. Проверка через контейнер: все 36 файлов читаются из `/files` (том), sha256 совпадают с оригиналами; `confirmation.rtf` AGK EXPRESS CORP
+     (`7cc042d2-…`) и LAST POINT INC (`2344d480-…`) на месте, подписанный confirmation 56474 (`23736eb7-…`) на месте.
+  6. Оригиналы удалены с системного диска (36 файлов, только при совпадении sha256 с томом) и их пустые каталоги; `umount /mnt/rootfs`.
+     На системном диске под точкой монтирования остались пустые `_recycle` и `_temp` (2026-12-09) — не трогались.
+- **После исправления:** App загружает компании (с шаблоном) только при старте (`MainWindow.xaml.cs:291`), поэтому в 15:40:54 okriv (App запущен
+  в 15:28) снова получил «ConfirmationData IS NULL» на 21887. Нужен перезапуск App у всех, кто запустил его до 15:40:23. Собственный шаблон
+  confirmation — у пяти брокерских компаний (LAST POINT INC, AGK EXPRESS CORP, BEST AMERICAN LOGISTICS INC, UNITED GLOBAL TRANSPORTATION SERVICES,
+  JLS LLC); BOL и invoice у всех — из образа, их сбой не затронул.
+- **Проверка по логу 15:40:23–15:56 UTC:**
+  - **Confirmation работают.** vladi перезапустил App в 15:46 (сессия `3dcb36`) и с 15:50 до 15:54 без ошибок создал и отправил 7 confirmation
+    по 6 грузам: 21888, 21887, 21886, 21885, 21883 и 21884 дважды (сначала peachtree, затем dmx — смена карриера, `Confirmation reset` 15:53 —
+    B9, законно). Подписаны 21888 (15:51:40, через минуту после отправки) и 21883 (15:56:16). obuil перезапустил App в 15:51.
+  - «ConfirmationData IS NULL» после исправления — 3, все в старых сессиях: okriv `3a92a0` (App запущен 15:28) — 21887 в 15:40:54; vladi
+    `a0494b` (15:37) — 21886 в 15:43:19 (затем перезапуск); lukasz Gamemax `042345` (15:13) — 56575 в 15:54:28. На 15:56 не перезапускали
+    App: okriv и все ПК lukasz (Office6, Gamemax, PC, USER).
+  - Перерыв на перезапуск: у App — `Server responded 502` ×8 и `Metrics report was not accepted` ×6 (записи пришли пачками до 15:41:16), все
+    переподключились. Одно действие попало в перерыв: Enable Tracker 56574 у lukasz (USER, 15:40:46, 502); повтор в 15:42:47 — отказ самого
+    CarrierView «Several addresses match '16395 E HIGH ST, Middlefield, OH 44062'» (адрес неоднозначный, как 56561 днём).
+    `Failed to determine the https port for redirect` в 15:41:22 — наша проверка `curl` по http на 127.0.0.1.
+- **Итог дня (разбор 2026-12-18, лог до 2026-12-18 03:38 UTC):**
+  - «ConfirmationData IS NULL» за день — 67 (и 67 парных `Unhandled Exception`), после исправления — 4: okriv 15:40:54, vladi 15:43:19,
+    lukasz Gamemax `042345` в 15:54:28 и 16:29:23 (в 16:30 перезапустил). `confirmation.rtf` на сервере — 29 (AGK 15, LAST POINT 12, UNITED
+    GLOBAL 2 — szymon в 15:26 и тестовый вход в 15:33), после 15:40 — 0. Create Confirmation — 105, из них 67 упали.
+  - Перезапустили App после 15:40:23: agkexpress vladi (15:47), obuil (15:51); lukasz PC (16:23), Gamemax (16:30), USER (16:34); вечером
+    запущены ноутбук Kritika Basant (20:50) и vniko (21:22).
+  - **Со старым (пустым) шаблоном остались:** agkexpress okriv `3a92a0` (запущен 15:29, оставлен на ночь — обрывы связи в 00:12 и 01:06);
+    szymon `00c3fc` (DDM, компания UNITED GLOBAL — свой шаблон; запущен 15:26, при старте — ошибка `confirmation.rtf`; Create Confirmation
+    не делал, последняя запись 18:59, записи о выходе нет); lukasz Office6 `b84ea9` (запущен 13:16, последнее действие 16:32, записи о выходе
+    нет — мог быть закрыт без неё). Им нужен перезапуск App до первого Create Confirmation.
+  - **history-cleanup 2026-12-17 не завершился.** Он стартует каждый день в 07:00:00 UTC и идёт 1 мин 16–19 с; контейнер остановлен
+    выключением хоста в 07:00:53 («Application is shutting down»), на 53-й секунде прогона — записи `iteration took` нет. Следующий —
+    2026-12-18 07:00 UTC. Выключение — `systemd-poweroff` хоста, контейнер вызвать его не может; совпадение по времени — запомнить при
+    поиске, кто выключает хост.
+- **Было ли видно на `/Admin/Monitor` (разбор 2026-12-17):** явно — нет, только косвенно в карточке Server. Строка Disk — это раздел, на котором
+  лежит `/files` (`MetricService.GetDisk`, `DriveInfo`), то есть с 07:01 до 15:40 — системный диск. Метрика `WebDiskUsedMb` (`Metric`,
+  `MetricId = 12`): до 07:01 — 263 962 МБ, с 07:01 — 25 707–26 239 МБ, после 15:40 — 263 969 МБ. На странице было примерно «26% · Disk 25 of
+  96 GB, 70 GB free» вместо «52% · Disk 258 of 491 GB, 233 GB free» и «Growth: last 24 h −233 GB», среднее за 7 дней — отрицательное.
+  Бейдж зелёный: ступени — по проценту (`DiskSteps` 85/95), а у системного диска процент ниже. Ещё косвенно — Up с 07:01 в карточке
+  Application и рост Error в логе с 11:44. Явного признака «том не подключён» нет ни на странице, ни в `/health` (200 весь день).
+  **Решено 2026-12-17 (пользователь): сделать позже** метку на томе — сервер не видит файл-метку в `/files` → красная строка на
+  `/Admin/Monitor` и ошибка `/health`; отступление от V3 — в [[plan]] «Решить» (строка B23). **Сделано 2026-12-18 иначе** — вместо метки
+  сервер сравнивает раздел `/files` с разделом `/logs` (системный диск), см. «Защита от повтора: как сделано».
+
+## B24. CarrierView не принимает адрес погрузки: «Several addresses match … send the full address … and country»
+
+- **Статус:** открыт, решение за пользователем (см. «Варианты»).
+- **Замечено:** 2026-12-17, вопрос пользователя по записи `UI error: locations.0.address: Several addresses match '25401 Elliot Road, Defiance,
+  OH 43512'; send the full address: street, city, state or province, postal code and country` (16:39:25 UTC, на `/Admin/Logs` — 10:39:25 AM).
+- **Пользователи:** lukasz@gta-network.com (LAST POINT INC) — сегодня CarrierView включал только он. 2026-12-17 (весь день): 34 `CarrierView
+  CreateLoad`, 12 прошли, **22 отказа по 7 грузам**: 56561 (`1357 Isett Avenue, Muscatine, IA 52761`) ×7, 56567 (`25401 Elliot Road, Defiance,
+  OH 43512`) ×5, 56574 (`16395 E HIGH ST, Middlefield, OH 44062`) ×3, 56572 (`303 Seaboard Drive, Matthews, NC 28105`) ×3, 56576 (`1130 State
+  Street Suite B, Perth Amboy, NJ 08861`) ×2, 56571 (`1111O'NEILL DR, Hebron, OH 43025`) ×1, 56578 (`152 US Highway 206 S Unit 17A, Hillsborough,
+  NJ 08844`) ×1 — другой текст: `Addresses not found by '…'`. Первый отказ — 15:18:57 UTC; **до этого ни одного** за всё время V3:
+  с 2026-12-02 по 2026-12-16 — 244 `CreateLoad` без такого ответа, 2026-12-17 в 14:39 (56566) — тоже прошёл.
+- **Симптом в логах:** Info `CarrierView CreateLoad: load N` (Details — тело запроса) и через доли секунды в ленте App — `Action
+  EnableCarrierViewTracker` + `UI error: locations.0.address: Several addresses match '…'`. Ошибка всегда про погрузку (`locations.0`):
+  CarrierView, видимо, называет только первую ошибку — пройдёт ли доставка (`3001 w 35th st unit b, Chciago, IL` — с опечаткой и без индекса),
+  неизвестно; у принятых грузов та же доставка прошла.
+- **Что видит пользователь:** окно с текстом CarrierView, трекер не включается, SMS водителю не уходит, позиций по грузу не будет. Повторы
+  не помогают (56561 — 7 попыток с двух ПК).
+- **Причина (по логу и коду, у CarrierView не проверено):** адрес точки для CarrierView — `{OriginAddress}, {OriginCity}` /
+  `{DestinationAddress}, {DestinationCity}` (`DispatchService.Trackers.cs:59`, `:66`) — улица, город, штат и индекс, **без страны**; код — как
+  V1 (`DispatchService.cs:3813`, `:3820`). Наш код и запрос не менялись, а отказы начались 2026-12-17 между 14:39 и 15:18 UTC — похоже,
+  CarrierView изменил проверку адреса (геокодер стал отклонять неоднозначные совпадения и просит страну). Отказывает не всем адресам
+  (12 из 18 разных грузов прошли) — зависит от адреса.
+- **Проверка адресов (2026-12-17, с хоста):** серверный ключ Google (`GoogleMap:Api`) для Geocoding API закрыт (`REQUEST_DENIED … not authorized
+  to use this service`) — только Distance Matrix; проверено подсказками Safer `api/v2/geo/google/autocomplete?kind=geocode` (Google Places, как
+  в App). Отклонённые — у всех 2–5 подсказок: `1357 Isett Avenue` (здание, точное совпадение) и `1357 North Isett Avenue`; `25401 Elliot Road`
+  → `Elliott Road` / `Elliott Lane` / `Defiance Avenue` / `Defiance Crossing` (в грузе опечатка — на самом деле Elliott); `16395 E HIGH ST` →
+  E / West / просто High St; `303 Seaboard Drive, Matthews` → ещё Bladenboro, NC и три Matthews-улицы; `1130 State Street Suite B` → ещё Garden
+  State Parkway; `1111O'NEILL DR` (нет пробела) → `1111o O Neill` / `1111 O Neill`. Но у 3 из 12 принятых тоже по 2 подсказки (`1030 South` /
+  `North Edgewood Avenue`, `906 James Street` / `James River Boulevard`, `1816 Tobacco Road` / `Old Tobacco Road`) — геокодер CarrierView
+  другой, Google — только приближение. **`, USA` в конце число подсказок не меняет** (у Hebron — 3 вместо 2): по этому замеру вариант 1 вряд ли
+  поможет.
+- **Итог дня (разбор 2026-12-18, лог до 2026-12-18 03:38 UTC):** последний принятый — 56577 в 16:37; после него 3 попытки, все отказы
+  (56571 16:54, 56578 19:28 — `Addresses not found`, 56572 19:35). Во всех 22 попытках адрес тот же, что в первой: диспетчер только повторял,
+  адрес не правил (вариант 4 не пробовали). На 03:38 ни один из 7 грузов на трекинг не поставлен. 56578: после отказа карточку открывали
+  4 раза без сохранения, в 21:32 карриер BEKA TRUCKING снят (Unassign, подпись двухчасовой давности сброшена законно). Ни `Several addresses
+  match`, ни `Addresses not found` в логе до 2026-12-17 нет. В 14:40 Enable Tracker 56566 шёл 29 с на сервере (обычно до 6 с), трекер
+  включён — возможно, CarrierView в это время что-то менял; не доказано.
+- **Варианты:**
+  1. Добавлять страну в адрес для CarrierView: `…, USA` (для канадских провинций — `Canada`) в `DispatchService.Trackers.cs` (сервер, App не
+     нужен). Отступление от V1. Поможет ли — не проверено: проверить после выкладки Enable Tracker на одном из отклонённых грузов (например 56567).
+  2. Спросить CarrierView (LastPoint), что изменилось 2026-12-17 и какой формат адреса нужен.
+  3. Оставить как V1 — такие грузы диспетчер ставит на трекинг в самом CarrierView.
+  4. Обход для диспетчера без кода: исправить адрес погрузки в карточке груза (опечатки — `Elliott Road`, `1111 O'Neill Dr`; направление улицы —
+     `North Isett`, `East High St`, если так в rate confirmation) и включить трекер снова. Примет ли CarrierView — не проверено.
+- **Решение:** —
+
 ## Наблюдения (не баги)
+
+- **2026-12-17 03:38 – 2026-12-18 03:38 UTC (разбор 2026-12-18; четверг; сервер `0ea8172` с 05:15, перезапуски 07:01 — выключение хоста
+  (B23) и 15:40 — вручную, исправление B23; App 1.0.0.7 обязательная с 05:17 — все 36 запусков 1.0.0.7).** Error 241, Fatal нет, Warning 96.
+  Работали lukasz@gta-network.com (16 запусков: PC, USER, Gamemax, Office6, вечером — ноутбук Kritika Basant и vniko), info@agkexpress.com
+  (17: vladi, okriv, obuil), szymon@ddmlogistics.com (1), тестовый pilipenko.anton@gmail.com (2); 476 сохранений грузов (175 `SaveLoads` +
+  301 `SaveLoad`), 19 отправок confirmation (38 записей `ConfirmationSend`), 17 подписей — всё после 15:50, до исправления B23 не создан ни
+  один confirmation. Error по причинам: B23 — 168 (67 «App Error: ConfirmationData IS NULL» и 67 парных `Unhandled Exception`, 29
+  `confirmation.rtf` на сервере, 5 — файлы), Safer — 49, B24 — 22, часовой пояс — 2. Остальное:
+  - **B21 исправлен — проверено в бою.** lukasz (ПК PC `e254b4`) в 20:09–20:25 провёл 40 старых грузов At Pick Up → Picked Up → Delivered:
+    в ленте все 120 `Action` (по 40 каждой команды), схлопнуты только одинаковые вопросы («… on pickup — OK» и т. п.) — 13 строк `repeated`,
+    ещё 2 — «Show pickup address? — Yes» в 16:29–16:30. Строк `repeated` с разными действиями нет.
+  - **B22 в бою не проверен:** позиций из браузера (`"type":"browser"`) за день не было, `request without load` нет.
+  - **Safer (Brokersnapshot) — 49 записей.** Вспышка в 15:17 (~25 с, lukasz USER `4d9f9c`: `PlaceAutocomplete` и `latlng` — 502 и таймауты,
+    5 окон «Server error») — 43. Разовые `latlng` на webhook и в long-polling: 08:08 — 502, 18:14 — таймаут, 19:22 — 500 с ошибкой БД
+    самого Safer (`Violation of PRIMARY KEY constraint 'PK_ResultGoogle'`); по точке осталось без названия места.
+  - **keeppingin.com (часовой пояс) — один таймаут 10 с в 15:27:30:** lukasz Gamemax (`042345`) правил комментарий 56528, `SaveLoads` упал
+    (`GetTypedTimeZone`, в App — окно с текстом таймаута), комментарий не сохранён; груз правили позже, в 20:13, через карточку. Как прежние
+    случаи («Сбой сервиса часовых поясов» ниже).
+  - **Обрыв сети у двух ПК lukasz в 19:21–19:23** — Gamemax (`15fcc6`, 117 с) и USER (`de74e4`, 163 с). `SaveLoads` 56578 ждал 21 с без ответа,
+    но сервер его получил (19:22:48) — потерь нет: в 19:23:53 confirmation отправлен, в 19:25 подписан. ПК PC и agkexpress в эти минуты
+    работали — сеть ПК или офиса, сервер не перезапускался.
+  - B9: 4 `Confirmation reset`, `Confirmation kept` нет, у всех `appCopyIsOlder: false`; все — снятие карриера: 56553 (подписан 21 ч 39 мин
+    назад), 21884 (agkexpress, peachtree → dmx, через 40 с после отправки), 56559 (подписан 21 ч 26 мин назад), 56578 (BEKA TRUCKING, подписан
+    2 ч 7 мин назад, снят после отказа CarrierView — B24).
+  - **B16 работает:** 56559 — снятие карриера в 18:20:28, `Tracker disabled automatically` в 18:21:34.
+  - B15: 1.0.0.6 остановлены — 8 `Request rejected` и 1 `SignIn rejected` (agkexpress, lukasz). lukasz accou `5e5b1d` (1.0.0.6 с 2026-12-16)
+    с 05:18 стоит в окне «Your session has expired» и шлёт только метрики (сервер их не принимает).
+  - CarrierView: Enable Tracker 56566 в 14:39–14:40 — 29 с на сервере (обычно до 6 с), трекер включён; через 40 мин начались отказы B24.
+  - history-cleanup 2026-12-17 не завершился — прерван выключением хоста на 53-й секунде (подробно — B23, «Итог дня»).
+  - B10, старт App: agkexpress 7,5–15,7 с, szymon 16,7 с, lukasz 13,2–16,5 с (Office6 8,7 с), ПК PC 21,3–26,1 с (один раз 13,7 с;
+    `LoadLoads` 9,3–12,2 с — сеть этого ПК), Gamemax один раз 31,1 с (`LoadDatCompanies` 9,0 с). `LoadLoads`: lukasz 20,9–21,1 МБ,
+    agkexpress 33,0–33,1 МБ.
+  - Прочее: софтфон не настроен (agkexpress `SipLogin is empty` ×17, szymon `MicroSIP is not running`); `SignIn failed: info@agkexpress.com`
+    (ПК vladi, 11:54, вход со второй попытки); `UI alert: Please enter a Origin` — проверка формы; `Failed to determine the https port` —
+    наша проверка `curl` в 15:41. `LoadWaiting`, `Dispatch company saved`, setup packet, `Request distance`, неудачных входов на сайт — нет.
 
 - **2026-12-16 04:49 – 2026-12-17 03:38 UTC (разбор 2026-12-16; среда; сервер `4c5b2b0` без перезапусков; App 1.0.0.6 — все 11 запусков).**
   Error 19, Fatal нет, Warning 51. Работали lukasz@gta-network.com (10 сессий: 9 запусков и ноутбук Kritika Basant `c1ae77` с 2026-12-15),

@@ -153,6 +153,12 @@ dispatch ещё не запущен полноценно.
 1. ✅ 2026-12-01. Диск: серийный номер `nvme2n1` = `vol076c0a2195c857761` проверен, `mkfs.ext4 -m 0 -L adfiles` (резерв root не нужен — только
    данные), `/etc/fstab`: `UUID=faa2a6cc-0d9b-4bd5-91f8-1983b1d5c9ad /home/autodispatch/files ext4 defaults,noatime,nofail 0 2` (`noatime` — чтение
    документов не пишет на sc1); копия прежнего — `/etc/fstab.bak-2026-12-01`. Смонтирован, 492 ГБ.
+   **2026-12-18 ([[bugs]] B23):** `nofail` docker не ждал — после загрузки 2026-12-17 контейнер взял пустую точку монтирования. Добавлено:
+   drop-in `/etc/systemd/system/docker.service.d/autodispatch-files.conf` — `[Unit] RequiresMountsFor=/home/autodispatch/files` (docker
+   стартует только после тома; **без тома docker не стартует целиком — `autocall.web` (AutoCall V3), Safer и AutoDispatch**; ручной `umount`
+   тома останавливает docker со всеми контейнерами — решение пользователя 2026-12-18). Docker при этом не перезапускался; при загрузке
+   правило ещё не проверено. Сервер сам видит не тот диск: `/files` на одном разделе с `/logs` (системный диск). Файл-метка
+   `/home/autodispatch/files/.documents-volume` создавалась, заменена этой проверкой и удалена (2026-12-18).
 2. ✅ 2026-12-01. Каталоги `/home/autodispatch/{logs,keys,download,config,files}` (root, как на старом хосте — контейнер работает под root);
    `config/appsettings.Production.json` и `keys/` (Data Protection) скопированы со старого хоста `tar | ssh`, sha256 совпадают. nginx-сайт —
    `Deploy/nginx/dispatch.myautocall.net.conf` как есть (порт 80, лимит [[audit]] D10), `nginx -t` чистый, Safer отвечает как раньше.
