@@ -1697,3 +1697,11 @@ AMERICAN — 51 349, последний 2025-08-27, у всех 13 dispatch-ко
 и долгая итерация. Вопрос: относится ли к выключенной задаче отправка SMS из App (окно с текстом и номером) — нет: кнопка SMS у Pickup/Delivery
 в окне груза → `SendSmsDialog` → метод `SendSms` → `SmsWebService` с `SMS_Phone` компании; флаг `LoadSendSmsEnabled` её не касается. В V3 одна
 отправка (04.12). Сборка `AutoDispatch.Web.sln` без ошибок, тесты не запускались. Не опубликовано. Обновлены [[background-jobs]], [[logging]] п. 6, [[index]].
+
+## [2026-12-18] publish | сервер `79c395a` — фоновые задачи без пустых итераций, BNSF и SMS складу выключены, ответы CarrierView в логе
+Коммит `79c395a` (выключены `LoadSendSmsJob` и `BnsfRailwayJob`, без пустых итераций `activity`, `load-waiting`, `metrics`; логирование ответов
+CarrierView для B24), опубликован в 07:36 UTC (01:36 Central; за 40 мин до этого действий пользователей в логе не было)
+`Scripts/publish-autodispatch-web.ps1`. `/Test` — `79c395a` Production, `/health` 200. При старте `started` только у `history-cleanup` и
+`retention`; первый 5-минутный прогон в 07:41 строк не оставил; `Metric` пишется (07:40). Error нет; Warning — App lukasz: 502 на время
+перезапуска, «Connection restored after 46 s». Строки ответа CarrierView проверятся на первом Enable Tracker. Обновлены [[logging]] п. 5 и 6,
+[[bugs]] B24, [[background-jobs]], [[index]].

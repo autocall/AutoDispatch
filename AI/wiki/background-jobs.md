@@ -3,6 +3,7 @@
 Фоновые задачи сервера AutoDispatch Web: задачи dispatch из Quartz V1 и служебные. Здесь: что каждая делает, что пишет в лог, а также почему
 выключены опрос BNSF (`bnsf-refresh`) и SMS складу (`load-send-sms`) и как их включить обратно.
 
+Состояние ниже — с сервера `79c395a` (опубликован 2026-12-18 07:36 UTC).
 Код — `Sources/Web/AutoDispatch.Web.Server/BackgroundServices`, регистрация — `Program.cs`, флаги и интервалы — `AppSettings.General.cs`.
 Перенос джобов V1 — [[web-logic]] «Джобы», решение — [[plan]] «Quartz-джобы dispatch», логирование — [[logging]] п. 6.
 
